@@ -1,10 +1,10 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.4.0
+**Contract version:** 0.5.0
 
-**Project phase:** EB2.2
+**Project phase:** EB2.3
 
-**Applies to:** `rewrite/eb2_2_basic_drag_v1`
+**Applies to:** `rewrite/eb2_3_drag_composition_v1`
 
 **Status:** Accepted
 
@@ -6934,4 +6934,370 @@ EB2.2 is contract-ready for implementation when:
   gates remain green; and
 - G-functions, ballistic coefficient, attitude aerodynamics, provider
   composition, Earth-specific behavior, and Cubes of Honor integration remain
+  deferred.
+
+## 50. EB2.3 inertial constant-drag derivative-provider composition
+
+### 50.1 Scope and architectural role
+
+EB2.3 composes already accepted external-ballistics primitives into one
+ordinary B10 rigid-body state-derivative provider for an inertial reference
+frame with constant-coefficient drag.
+
+EB2.3 does not replace or widen the sealed EB2.1 relative-air evaluator or the
+sealed EB2.2 constant-drag evaluator. Instead, one derivative request composes:
+
+1. B7 reference-frame sampling and inertial-model compatibility checking;
+2. conditionally executed B5 environment sampling;
+3. EB2.1 projectile-relative-air evaluation;
+4. EB2.2 constant-drag force evaluation;
+5. addition of drag force to the configured constant B8 applied load; and
+6. the accepted EB1.1 inertial rigid-body derivative evaluator.
+
+The resulting provider remains an ordinary B10 descriptor and therefore works
+with the existing integrator without adding an EB2.3-specific integration API.
+
+EB2.3 remains limited to the inertial-frame model already accepted by EB1.1.
+It does not add rotating-frame dynamics.
+
+### 50.2 Public implementation boundary
+
+EB2.3 SHALL add:
+
+- `include/bbtc/external_ballistics/inertial_constant_drag_provider.h`;
+- `src/external/inertial_constant_drag_provider.c`; and
+- `tests/test_eb_inertial_constant_drag_provider.c`.
+
+The existing external-ballistics umbrella header SHALL expose the new public
+header. The existing `bbtc` library target SHALL compile the new source.
+
+CTest SHALL register:
+
+`bbtc.eb_inertial_constant_drag_provider`
+
+No new library target or third-party dependency is introduced.
+
+### 50.3 Provider configuration records
+
+Three public native-family configuration records are required:
+
+- `bbtc_eb_inertial_constant_drag_provider_config_float_t`;
+- `bbtc_eb_inertial_constant_drag_provider_config_double_t`; and
+- `bbtc_eb_inertial_constant_drag_provider_config_long_double_t`.
+
+Each record SHALL contain exactly these fields in this declaration order:
+
+1. `projectile`;
+2. `constant_force_moment`;
+3. `reference_frame_provider`;
+4. `environment_provider`; and
+5. `drag_model`.
+
+Their native types are respectively:
+
+- matching B3 rigid-projectile properties;
+- matching B8 applied force/moment;
+- matching B7 reference-frame provider descriptor;
+- matching B5 environment provider descriptor; and
+- matching EB2.2 constant-drag model.
+
+`projectile`, `constant_force_moment`, both provider descriptors, and
+`drag_model` are stored by value in the configuration. Nested provider context
+pointers remain borrowed exactly as defined by B5 and B7.
+
+The configuration owns no dynamic storage and performs no allocation.
+
+### 50.4 Configuration validation
+
+Public validators are required:
+
+`bbtc_eb_inertial_constant_drag_provider_config_validate_float`
+
+`bbtc_eb_inertial_constant_drag_provider_config_validate_double`
+
+`bbtc_eb_inertial_constant_drag_provider_config_validate_long_double`
+
+Validation is read-only and SHALL use this deterministic order:
+
+1. null configuration -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. validate `projectile` through the matching B3 validator;
+3. validate `constant_force_moment` through the matching B8 validator;
+4. validate `drag_model` through the matching EB2.2 model validator;
+5. null `reference_frame_provider.sample` ->
+   `BBTC_STATUS_INVALID_ARGUMENT`;
+6. null `environment_provider.sample` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+7. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+Each nested validator's status is propagated unchanged. EB2.3 does not perform
+a new global NaN/infinity scan across otherwise independent nested records.
+
+Neither provider callback is invoked by configuration validation. Null nested
+provider context pointers remain valid.
+
+### 50.5 Binding and lifetime
+
+Public bind functions are required:
+
+`bbtc_eb_inertial_constant_drag_provider_bind_float`
+
+`bbtc_eb_inertial_constant_drag_provider_bind_double`
+
+`bbtc_eb_inertial_constant_drag_provider_bind_long_double`
+
+Each binds one EB2.3 configuration to the corresponding ordinary B10
+`bbtc_eb_state_derivative_provider_*_t`.
+
+Binding SHALL follow the established EB1.2 fail-closed pattern:
+
+1. null output provider -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. otherwise establish an exact-zero provider descriptor;
+3. null configuration -> `BBTC_STATUS_INVALID_ARGUMENT`;
+4. validate the complete EB2.3 configuration;
+5. propagate configuration failure unchanged;
+6. on success set the provider callback and set `context` to borrow exactly
+   the supplied configuration.
+
+The caller SHALL keep the configuration and all storage reachable through its
+nested borrowed contexts alive and semantically immutable for the duration of
+provider use.
+
+The internal EB2.3 B10 callback SHALL revalidate the configuration on every
+derivative request so that mutation after binding fails closed.
+
+### 50.6 Derivative-request composition
+
+The generic B10 dispatcher remains responsible for initial state validation,
+exact-zero derivative failure state, callback failure propagation, and final B9
+validation.
+
+After B10 has admitted a valid state, the EB2.3 callback SHALL execute this
+order:
+
+1. revalidate the complete EB2.3 configuration;
+2. sample the configured B7 reference-frame provider exactly once at
+   `state->position_m` and `state->time_s`;
+3. require the sampled B7 value to satisfy the accepted EB1.1 inertial-frame
+   restriction: every component of
+   `reference_frame_origin_acceleration_reference_m_per_s2`,
+   `reference_frame_angular_velocity_reference_rad_per_s`, and
+   `reference_frame_angular_acceleration_reference_rad_per_s2` must compare
+   equal to native zero; otherwise return
+   `BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION`;
+4. if `drag_model.drag_coefficient` compares equal to native zero (`+0` or
+   `-0`), skip B5 environment sampling and all EB2.1/EB2.2 work, then invoke
+   the accepted EB1.1 inertial derivative evaluator with `constant_force_moment`;
+5. otherwise sample the configured B5 environment provider exactly once at
+   `state->position_m` and `state->time_s`;
+6. evaluate EB2.1 relative air using `state->velocity_m_per_s` and that B5
+   sample;
+7. evaluate EB2.2 constant drag using
+   `projectile.reference_area_m2`, `drag_model`, and the EB2.1 result;
+8. compose one local B8 applied load from `constant_force_moment` plus the
+   EB2.2 drag force; and
+9. invoke the accepted EB1.1 inertial derivative evaluator with the candidate
+   state, configured projectile, sampled B7 value, and composed B8 load.
+
+Every reached provider callback is invoked exactly once.
+
+A valid but non-inertial B7 sample therefore fails before any B5 environment
+callback or aerodynamic evaluator is reached. This preserves the provider's
+model boundary and prevents an irrelevant downstream aerodynamic failure from
+masking `BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION`.
+
+The explicit EB2.3 inertial-compatibility check intentionally mirrors EB1.1's
+accepted frame restriction. EB1.1 still performs its own check when invoked and
+remains the equations-of-motion backstop; the earlier EB2.3 check exists only
+to freeze composition failure precedence and avoid unnecessary downstream work.
+
+Failure from configuration validation, B7 dispatch, the EB2.3 inertial-model
+check, B5 dispatch, EB2.1, EB2.2, or EB1.1 is propagated unchanged except for
+EB2.3-generated force-composition nonfiniteness defined in 50.8.
+
+No later stage is executed after an earlier stage fails.
+
+All intermediate B5, B6, EB2.1, EB2.2, and composed-B8 values are local to the
+derivative request and are not exposed as persistent provider state.
+
+### 50.7 Exact-zero drag-coefficient shortcut
+
+After successful configuration validation, successful B7 sampling, and the
+EB2.3 inertial-model compatibility check, a constant drag coefficient that
+compares equal to native zero (`+0` or `-0`) SHALL make EB2.3 dynamically
+equivalent to the accepted EB1.2
+inertial-vacuum composition using the same projectile,
+constant B8 load, reference-frame sample, and candidate state.
+
+For this exact-zero coefficient case:
+
+- the B5 environment provider callback SHALL NOT be invoked;
+- EB2.1 SHALL NOT be invoked;
+- EB2.2 SHALL NOT be invoked; and
+- the accepted EB1.1 evaluator receives `constant_force_moment` unchanged.
+
+The environment-provider descriptor is still required to be structurally valid
+by configuration validation even when its callback will not be invoked.
+
+This shortcut does not apply merely because a later sampled environment would
+produce zero density or zero dynamic pressure; those cases still follow the
+ordinary nonzero-coefficient composition path.
+
+### 50.8 B8 force composition
+
+For nonzero `C_D`, EB2.2 returns one finite B8 drag load with exact-zero body
+moment.
+
+EB2.3 SHALL form the local composed B8 record as:
+
+`F_composed = F_constant + F_drag`
+
+component by component in the active reference/world frame.
+
+The composed body moment SHALL be copied exactly from
+`constant_force_moment.applied_moment_body_n_m`; EB2.3 does not add an
+aerodynamic moment because EB2.2 drag acts through the center of mass.
+
+All arithmetic remains in the matching native precision family.
+
+If any generated composed-force component is nonfinite, EB2.3 SHALL return
+`BBTC_STATUS_NUMERICAL_FAILURE`. Finite rounded component results, including
+signed or unsigned zero after cancellation or underflow, are successful.
+
+The composed local B8 record SHALL be validated before it is passed to EB1.1.
+Any unexpected validation failure caused by generated data maps to
+`BBTC_STATUS_NUMERICAL_FAILURE`.
+
+### 50.9 Successful-output invariants
+
+On successful evaluation through the bound B10 descriptor:
+
+- the returned B9 derivative is finite and valid;
+- position derivative remains the candidate state's translational velocity as
+  defined by EB1.1;
+- translational acceleration contains configured constant force, EB2.2 drag,
+  and B6 gravitational acceleration through the accepted EB1.1 equations;
+- rotational acceleration contains the configured constant body moment and no
+  EB2.2 aerodynamic moment;
+- drag direction and magnitude remain exactly those defined by EB2.2;
+- the environment is sampled at the exact candidate-state position and time
+  whenever `C_D` is nonzero;
+- the reference frame is sampled at the exact candidate-state position and
+  time on every derivative request;
+- provider contexts remain borrowed;
+- no configuration, candidate-state, or nested provider descriptor is
+  modified; and
+- no global mutable state, allocation, I/O, or process termination is used.
+
+### 50.10 Precision, ABI, and verification requirements
+
+All three native precision families are required and SHALL remain independent;
+float and long double SHALL NOT route through double.
+
+Compile-time C coverage SHALL verify:
+
+- exact configuration field types;
+- exact configuration field declaration order;
+- exact validator signatures; and
+- exact bind signatures.
+
+The C++ public-header test SHALL verify corresponding public types and function
+signatures.
+
+The independent consumer fixture SHALL construct a representative native-double
+EB2.3 configuration, bind it through `<bbtc/bbtc.h>`, request one derivative
+through the generic B10 dispatcher, and observe a drag-influenced result.
+
+The runtime matrix SHALL cover all three precision families where precision
+semantics matter and SHALL include:
+
+- valid configuration and binding;
+- by-value storage of configuration members and borrowed nested contexts;
+- configuration revalidation after binding;
+- exact candidate position/time passed to B7;
+- exact candidate position/time passed to B5 for nonzero `C_D`;
+- a valid but non-inertial B7 sample returning
+  `BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION` before the B5 callback is invoked;
+- ordinary nonzero drag with known force direction and acceleration;
+- nonzero air velocity changing relative-air direction;
+- addition of drag to a nonzero constant applied force;
+- preservation of configured constant body moment;
+- exact-zero `C_D` skipping the environment callback;
+- zero-density/zero-dynamic-pressure environment producing zero drag without
+  skipping the environment callback;
+- B7 callback failure propagation;
+- B5 callback failure propagation;
+- invalid successful B7 callback output;
+- invalid successful B5 callback output;
+- EB2.1 numerical failure propagation;
+- EB2.2 numerical failure propagation;
+- generated composed-force overflow mapping to
+  `BBTC_STATUS_NUMERICAL_FAILURE`;
+- fail-closed exact-zero B9 output through the generic B10 dispatcher; and
+- no mutation of configuration or candidate state.
+
+Normal, strict-warning GCC, strict-warning Clang, AddressSanitizer, and
+UndefinedBehaviorSanitizer gates SHALL remain green. The independent consumer
+SHALL also pass under the project certification matrix.
+
+### 50.11 Deliberately deferred behavior
+
+EB2.3 does NOT define or implement:
+
+- Mach-dependent drag coefficient models;
+- ballistic coefficients or G-functions;
+- aerodynamic coefficient tables or interpolation;
+- lift, angle of attack, sideslip, or center-of-pressure modeling;
+- aerodynamic body moments;
+- Magnus force, spin damping, or yaw of repose;
+- rotating/non-inertial reference-frame equations;
+- generic force-provider aggregation;
+- arbitrary multiple aerodynamic models;
+- atmosphere reconstruction;
+- numerical-integrator changes;
+- analytic/end-to-end drag propagation validation reserved for EB2.4;
+- Earth-specific behavior;
+- Cubes of Honor coordinate/unit adapters; or
+- collision, rendering, networking, damage, or gameplay logic.
+
+## 51. Acceptance criteria for EB2.3
+
+EB2.3 is contract-ready for implementation when:
+
+- contract version 0.5.0 is reviewed and changed from `Draft` to `Accepted`
+  before EB2.3 production code is committed;
+- EB2.2 remains sealed at implementation commit
+  `35913b61f64d060309643144fa00e0df5f073bbc`;
+- EB2.3 is frozen as an inertial constant-drag B10 composition provider;
+- public header, source, and test paths are frozen;
+- the three native configuration records, exact field types, and declaration
+  order are frozen;
+- configuration validation order and callback structural requirements are
+  frozen;
+- binding remains fail-closed and borrows the complete configuration;
+- configuration is revalidated on every derivative request;
+- B7 is sampled before any aerodynamic work;
+- a valid B7 sample is checked against the accepted EB1.1 inertial-frame
+  restriction before the zero-`C_D` branch or any aerodynamic work, and a
+  violation returns `BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION` without invoking
+  B5;
+- `C_D` that compares equal to native zero (`+0` or `-0`) skips
+  B5/EB2.1/EB2.2 and is dynamically equivalent to the
+  corresponding EB1.2 path;
+- nonzero `C_D` samples B5, evaluates EB2.1, evaluates EB2.2, composes B8, and
+  delegates to EB1.1 in the frozen order;
+- B5 and B7 sampling uses the candidate state's exact position and time;
+- drag uses the configured projectile's explicit `reference_area_m2`;
+- drag force is added component-wise to the configured constant reference-frame
+  force;
+- configured constant body moment is preserved exactly because EB2.2 produces
+  zero aerodynamic moment;
+- generated composed-force nonfiniteness maps to
+  `BBTC_STATUS_NUMERICAL_FAILURE`;
+- all intermediate values remain request-local;
+- all three precision families remain native and independent;
+- C, C++, and independent-consumer coverage is required;
+- the complete EB2.3 runtime matrix is implemented;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain green; and
+- rotating-frame dynamics, higher-fidelity aerodynamics, EB2.4 propagation
+  validation, Earth-specific behavior, and Cubes of Honor integration remain
   deferred.
