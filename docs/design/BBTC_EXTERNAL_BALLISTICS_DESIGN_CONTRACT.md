@@ -1,14 +1,14 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.3.0
+**Contract version:** 0.4.0
 
-**Project phase:** EB2.1
+**Project phase:** EB2.2
 
-**Applies to:** `rewrite/eb2_1_relative_air_v1`
+**Applies to:** `rewrite/eb2_2_basic_drag_v1`
 
 **Status:** Accepted
 
-**Date:** 2026-11-28
+**Date:** 2026-11-29
 
 ## 1. Purpose
 
@@ -6400,3 +6400,538 @@ EB2.1 is contract-ready for implementation when:
   attitude-aerodynamic, B5/B10 composition, or Cubes of Honor code is added in
   EB2.1; and
 - EB2.2 through EB2.4 remain separate future contract checkpoints.
+
+## 48. EB2.2 constant-drag force contract
+
+EB2.2 introduces the first aerodynamic force model in the external-ballistics
+rewrite. Its purpose is deliberately narrow: convert an already evaluated
+EB2.1 projectile-relative-air state, one positive aerodynamic reference area,
+and one constant dimensionless drag coefficient into a B8 applied
+force/moment record.
+
+EB2.2 does not sample the environment, evaluate a Mach-dependent coefficient,
+integrate projectile state, or compose a derivative provider.
+
+The milestone is described as the basic-drag checkpoint in the EB2 roadmap.
+The concrete model introduced by this checkpoint is explicitly a
+**constant-drag-coefficient model** so later Mach-dependent, tabulated, G-model,
+or projectile-specific coefficient models do not inherit misleading semantics.
+
+### 48.1 Physical model
+
+EB2.2 defines drag magnitude as:
+
+```text
+D = q * C_D * A_ref
+```
+
+where:
+
+- `D` is aerodynamic drag magnitude in newtons;
+- `q` is the EB2.1 dynamic pressure in pascals;
+- `C_D` is the finite nonnegative dimensionless drag coefficient; and
+- `A_ref` is the finite strictly positive aerodynamic reference area in square
+  metres.
+
+For a nonzero projectile-relative-air vector, EB2.2 independently defines the
+direction magnitude:
+
+```text
+V_direction = |v_PA|
+```
+
+using the robust native-family norm requirements frozen in section 48.6. The
+mathematical drag-force target is then:
+
+```text
+F_drag = -D * v_PA / V_direction
+```
+
+Mathematically, `V_direction` is the same Euclidean magnitude represented by
+EB2.1 `V_rel`. EB2.2 recomputes it for direction normalization and does not
+require the independently rounded values to be bit-for-bit equal.
+
+The applied force is expressed in the active BBTC reference/world frame.
+
+The model acts through the projectile center of mass and therefore produces
+exactly zero applied aerodynamic moment:
+
+```text
+applied_moment_body_n_m = (0, 0, 0)
+```
+
+EB2.2 MUST NOT introduce center-of-pressure, attitude, lift, Magnus, damping,
+yaw, or other body-aerodynamic effects.
+
+### 48.2 Public implementation boundary
+
+EB2.2 introduces:
+
+```text
+include/bbtc/external_ballistics/constant_drag.h
+src/external/constant_drag.c
+tests/test_eb_constant_drag.c
+```
+
+The dedicated CTest name is:
+
+```text
+bbtc.eb_constant_drag
+```
+
+After implementation acceptance, the external-ballistics umbrella header MUST
+expose `constant_drag.h`, and the existing `bbtc` / `bbtc::bbtc` target MUST
+compile the production source.
+
+EB2.2 MUST NOT create another library target or mandatory external dependency.
+
+### 48.3 Public constant-drag model records
+
+EB2.2 introduces:
+
+```c
+bbtc_eb_constant_drag_model_float_t
+bbtc_eb_constant_drag_model_double_t
+bbtc_eb_constant_drag_model_long_double_t
+```
+
+Each model contains exactly one scalar field:
+
+```text
+drag_coefficient
+```
+
+The matching conceptual native-float record is:
+
+```c
+typedef struct bbtc_eb_constant_drag_model_float_t
+{
+    float drag_coefficient;
+}
+bbtc_eb_constant_drag_model_float_t;
+```
+
+with structurally identical native-double and native-long-double families.
+
+The coefficient is dimensionless.
+
+"Constant" describes the model form: the evaluator uses the stored coefficient
+directly and gives it no implicit dependence on Mach number, state, time,
+position, environment, or another hidden variable. It does not require a caller
+to reuse one model record for the lifetime of a projectile.
+
+A finite coefficient greater than or equal to zero is valid. Zero is valid and
+represents a model that produces no drag force.
+
+Negative coefficients are outside the EB2.2 physical domain.
+
+No precision family may validate, store, or evaluate through another scalar
+family.
+
+### 48.4 Public model validators
+
+EB2.2 introduces native-family validators:
+
+```c
+bbtc_status_e
+bbtc_eb_constant_drag_model_validate_float(
+    const bbtc_eb_constant_drag_model_float_t* model
+);
+
+bbtc_status_e
+bbtc_eb_constant_drag_model_validate_double(
+    const bbtc_eb_constant_drag_model_double_t* model
+);
+
+bbtc_status_e
+bbtc_eb_constant_drag_model_validate_long_double(
+    const bbtc_eb_constant_drag_model_long_double_t* model
+);
+```
+
+Validation precedence is:
+
+1. null pointer -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. NaN coefficient -> `BBTC_STATUS_NAN_INPUT`;
+3. positive or negative infinity -> `BBTC_STATUS_NONFINITE_INPUT`;
+4. coefficient less than zero -> `BBTC_STATUS_OUTSIDE_DOMAIN`;
+5. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+Validation is read-only and performs no clamping or repair.
+
+### 48.5 Reference-area input
+
+EB2.2 receives aerodynamic reference area directly as one scalar argument.
+
+It does not receive the complete B3 projectile-property record because mass,
+principal inertia, and reference diameter do not participate in the EB2.2
+force equation.
+
+This does not create a second geometry owner. A caller that owns a B3
+projectile record SHOULD pass its existing:
+
+```text
+reference_area_m2
+```
+
+member.
+
+A later EB2.3 composition layer is expected to obtain the area from its
+projectile configuration and supply that value to EB2.2.
+
+The area MUST be finite and strictly greater than zero.
+
+EB2.2 MUST NOT derive reference area from reference diameter.
+
+### 48.6 Relative-air input
+
+EB2.2 consumes an already derived EB2.1 relative-air record of the matching
+native scalar family.
+
+EB2.2 does not add a public validator to the sealed EB2.1 API.
+
+The EB2.2 evaluator nevertheless validates the complete relative-air input
+before using it so a caller-constructed record cannot silently bypass the
+finite/domain requirements needed by this force model. This validation is local
+to EB2.2 and MUST NOT be described as a complete independent proof of EB2.1
+provenance.
+
+The complete record must contain no NaN or infinity.
+
+Its scalar fields must satisfy:
+
+```text
+projectile_relative_to_air_speed_m_per_s >= 0
+mach_number >= 0
+dynamic_pressure_pa >= 0
+```
+
+For drag direction, EB2.2 independently evaluates a native-family robust
+Euclidean norm of:
+
+```text
+projectile_relative_to_air_velocity_world_m_per_s
+```
+
+Call this independently recomputed value `V_direction`.
+
+`V_direction` is authoritative for EB2.2 direction normalization and for the
+zero/nonzero consistency checks defined below. EB2.2 MUST NOT require bitwise or
+exact floating-point equality between `V_direction` and the stored EB2.1
+relative-speed field. Such an equality requirement would unnecessarily couple
+EB2.2 to one exact rounding path of an otherwise contract-conforming EB2.1 norm
+implementation.
+
+A relative-air vector whose mathematical norm is not finitely representable
+cannot represent a successful EB2.1 result and is outside the EB2.2 input
+domain. In that case EB2.2 returns `BBTC_STATUS_OUTSIDE_DOMAIN`, not
+`BBTC_STATUS_NUMERICAL_FAILURE`: the recomputation is detecting an impossible
+caller-supplied EB2.1 result record rather than failing while evaluating force
+from an otherwise valid EB2.2 input.
+
+The following zero/nonzero invariants are required:
+
+```text
+V_direction == 0
+    -> stored relative speed == 0
+    -> Mach == 0
+    -> dynamic pressure == 0
+
+V_direction > 0
+    -> stored relative speed > 0
+```
+
+Violation of one of these invariants returns `BBTC_STATUS_OUTSIDE_DOMAIN`.
+
+For `V_direction > 0`, EB2.2 does not otherwise require an exact numerical
+cross-check between the stored speed and the independently recomputed norm.
+Constant-`C_D` force evaluation does not use the stored speed or Mach number in
+its force equation; it uses `V_direction` for direction and the stored dynamic
+pressure for force magnitude.
+
+EB2.2 does not attempt to reconstruct density, speed of sound, temperature, or
+static pressure from the EB2.1 result. It therefore does not independently
+prove thermodynamic consistency of stored Mach number or dynamic pressure.
+
+### 48.7 Public force evaluators
+
+EB2.2 introduces exactly:
+
+```c
+bbtc_status_e
+bbtc_eb_constant_drag_evaluate_float(
+    float reference_area_m2,
+    const bbtc_eb_constant_drag_model_float_t* model,
+    const bbtc_eb_relative_air_float_t* relative_air,
+    bbtc_eb_force_moment_float_t* out_force_moment
+);
+
+bbtc_status_e
+bbtc_eb_constant_drag_evaluate_double(
+    double reference_area_m2,
+    const bbtc_eb_constant_drag_model_double_t* model,
+    const bbtc_eb_relative_air_double_t* relative_air,
+    bbtc_eb_force_moment_double_t* out_force_moment
+);
+
+bbtc_status_e
+bbtc_eb_constant_drag_evaluate_long_double(
+    long double reference_area_m2,
+    const bbtc_eb_constant_drag_model_long_double_t* model,
+    const bbtc_eb_relative_air_long_double_t* relative_air,
+    bbtc_eb_force_moment_long_double_t* out_force_moment
+);
+```
+
+The evaluator accepts only quantities required by the constant-drag primitive.
+
+### 48.8 Exact-zero behavior
+
+After all input validation and diagnostic-precedence rules have succeeded, the
+following conditions produce a successful exact all-zero B8 result:
+
+```text
+C_D == 0
+q == 0
+V_direction == 0
+```
+
+These cases MUST be recognized before direction normalization or multiplication
+that would be unnecessary for a zero result.
+
+In particular:
+
+- zero-density EB2.1 vacuum produces zero drag even when relative velocity is
+  nonzero;
+- a positive relative speed with dynamic pressure rounded or physically equal
+  to zero produces zero drag;
+- zero relative-air direction magnitude never causes division by zero and
+  receives no invented direction;
+- a zero drag coefficient produces zero drag for every otherwise valid
+  relative-air input; and
+- if robust evaluation of a mathematically positive drag magnitude unavoidably
+  rounds the final magnitude to positive zero, the evaluator returns the exact
+  all-zero B8 result without performing direction normalization.
+
+Zero-load shortcuts MUST NOT mask an otherwise invalid input record.
+
+### 48.9 Numerical representability
+
+For positive `q`, positive `C_D`, and positive `A_ref`, EB2.2 MUST evaluate:
+
+```text
+D = q * C_D * A_ref
+```
+
+without avoidable intermediate overflow or underflow.
+
+The implementation MUST NOT report numerical failure merely because one naive
+multiplication order overflows when the final mathematical drag magnitude is
+representable.
+
+It likewise MUST NOT collapse a mathematically representable nonzero drag
+magnitude to zero merely because an early intermediate multiplication
+underflows.
+
+An implementation MAY use matching native-family `frexp`/`scalbn` scaling or
+another algebraically equivalent strategy.
+
+If the mathematical final drag magnitude exceeds the finite range of the
+selected scalar family, evaluation returns:
+
+```text
+BBTC_STATUS_NUMERICAL_FAILURE
+```
+
+If the mathematical final positive drag magnitude lies below the smallest
+positive representable result, ordinary rounding to positive zero is a
+successful result and produces the exact all-zero B8 output described in
+section 48.8.
+
+For a finite positive drag magnitude and positive `V_direction`, the evaluator
+forms the direction from:
+
+```text
+u_drag = v_PA / V_direction
+```
+
+and the mathematical force target is:
+
+```text
+F_drag = -D * u_drag
+```
+
+The stored force components are the selected native scalar family's rounded
+results of those component calculations. Therefore the contract freezes the
+mathematical target vector, not an impossible requirement that the rounded
+stored vector have a Euclidean magnitude bit-for-bit equal to `D`.
+
+Finite component underflow to signed or unsigned zero is an ordinary
+floating-point rounding result and is successful. Generated nonfinite force
+components from otherwise valid finite inputs return
+`BBTC_STATUS_NUMERICAL_FAILURE`.
+
+### 48.10 Diagnostic precedence and transactional output
+
+A nonnull `out_force_moment` is first set to the exact all-zero B8 record.
+
+Evaluator failure precedence is:
+
+1. null `out_force_moment` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. otherwise establish exact-zero output;
+3. null model pointer or null relative-air pointer ->
+   `BBTC_STATUS_INVALID_ARGUMENT`;
+4. global NaN scan across reference area, complete model, and complete
+   relative-air record -> `BBTC_STATUS_NAN_INPUT`;
+5. otherwise global infinity scan across those same inputs ->
+   `BBTC_STATUS_NONFINITE_INPUT`;
+6. reference area not strictly positive ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+7. model physical-domain validation;
+8. relative-air physical/invariant validation, whose finite domain,
+   nonrepresentable direction norm, or zero/nonzero consistency violations
+   return `BBTC_STATUS_OUTSIDE_DOMAIN`;
+9. derived force evaluation; and
+10. generated nonfinite arithmetic ->
+    `BBTC_STATUS_NUMERICAL_FAILURE`.
+
+The global NaN scan precedes every infinity result so one input's infinity
+cannot mask another input's NaN.
+
+Inputs are read-only.
+
+On every failure after a nonnull output has been established, the output remains
+the exact all-zero B8 record.
+
+### 48.11 Successful-output invariants
+
+On success:
+
+- every B8 component is finite;
+- applied moment is exactly `(0, 0, 0)`;
+- zero coefficient, zero dynamic pressure, zero `V_direction`, or unavoidable
+  final drag-magnitude underflow produces exact-zero applied force;
+- for a positive representable drag magnitude and positive `V_direction`, the
+  mathematical pre-rounding magnitude is `q * C_D * A_ref`;
+- the mathematical pre-rounding force target is antiparallel to the EB2.1
+  projectile-relative-air vector;
+- stored force components are the native-family rounded results of that target;
+- force is expressed in active reference/world coordinates;
+- no gravity or reference-frame non-inertial contribution is included; and
+- no input object is modified.
+
+### 48.12 Precision, ABI, and integration tests
+
+All three native precision families are required.
+
+Compile-time C coverage MUST verify:
+
+- native scalar type of each model field;
+- model field declaration order;
+- exact validator signatures; and
+- exact evaluator signatures.
+
+The C++ public-header test MUST verify corresponding public types and function
+signatures.
+
+The independent consumer fixture MUST construct a representative native-double
+constant-drag model and EB2.1 record, evaluate drag through `<bbtc/bbtc.h>`,
+and observe the expected B8 force and exact-zero moment.
+
+The numerical robustness matrix MUST include all three precision families and
+must exercise:
+
+- ordinary positive drag;
+- force direction/sign;
+- zero coefficient;
+- zero dynamic pressure with nonzero relative speed;
+- zero relative-air direction magnitude;
+- invalid negative coefficient;
+- invalid nonpositive reference area;
+- NaN/infinity precedence across complete inputs;
+- caller-constructed zero/nonzero vector-versus-speed inconsistency;
+- caller-constructed zero-vector records with nonzero Mach or dynamic pressure;
+- a finite caller-constructed relative-air vector whose mathematical norm is
+  not representable, producing `BBTC_STATUS_OUTSIDE_DOMAIN`;
+- a positive-speed caller record whose stored speed is not bitwise equal to the
+  independently recomputed norm, proving EB2.2 does not impose an exact
+  cross-layer rounding dependency;
+- avoidable intermediate multiplication overflow;
+- avoidable intermediate multiplication underflow;
+- unavoidable final-result underflow to positive zero with exact-zero B8
+  output; and
+- genuine final drag-magnitude overflow.
+
+Normal, strict-warning, AddressSanitizer, and UndefinedBehaviorSanitizer gates
+MUST remain green.
+
+### 48.13 Deliberately deferred behavior
+
+EB2.2 does NOT define or implement:
+
+- Mach-dependent drag coefficient evaluation;
+- ballistic coefficient;
+- G1, G2, G5, G6, G7, G8, GS, RA4, or another reference-drag function;
+- CSV or other drag-table loading;
+- interpolation or extrapolation of aerodynamic coefficient data;
+- lift;
+- body-frame aerodynamic coefficients;
+- angle of attack or sideslip;
+- center of pressure;
+- aerodynamic moment;
+- Magnus force;
+- spin damping;
+- yaw of repose;
+- environment-provider sampling;
+- B5/B10 derivative-provider composition;
+- numerical integration changes;
+- atmosphere reconstruction;
+- Earth-specific physics;
+- Cubes of Honor types or adapter behavior; or
+- collision, rendering, damage, or gameplay logic.
+
+Those remain later reviewed checkpoints.
+
+## 49. Acceptance criteria for EB2.2
+
+EB2.2 is contract-ready for implementation when:
+
+- contract version 0.4.0 is reviewed and changed from `Draft` to `Accepted`
+  before EB2.2 production code is committed;
+- EB2.1 remains sealed at implementation commit
+  `5313e3fa49b7bb6cc7d6fb8f6e97b9d16b8f53c1`;
+- the concrete EB2.2 primitive is frozen as constant-`C_D` drag;
+- the public header and source paths are frozen;
+- the three native constant-drag model records and their sole field are frozen;
+- finite `C_D >= 0` is frozen as the model domain;
+- reference area is supplied directly and must be finite and strictly positive;
+- EB2.2 consumes the EB2.1 relative-air result without modifying the sealed
+  EB2.1 public API;
+- private EB2.2 validation recomputes a robust `V_direction` norm without
+  requiring exact floating-point equality to the stored EB2.1 speed;
+- the nonzero force law uses `F_drag = -D * v_PA / V_direction`;
+- an unrepresentable direction norm in an otherwise finite caller-built
+  relative-air record is frozen as `BBTC_STATUS_OUTSIDE_DOMAIN`;
+- zero/nonzero vector-versus-speed consistency and the zero-vector
+  Mach/dynamic-pressure invariants are frozen;
+- the mathematical pre-rounding drag magnitude is `q * C_D * A_ref`;
+- the mathematical pre-rounding nonzero drag target acts opposite `v_PA`;
+- output uses the existing B8 force/moment record;
+- basic drag acts through COM and therefore produces exact-zero moment;
+- zero coefficient, zero dynamic pressure, zero direction magnitude, and
+  unavoidable final drag-magnitude underflow all produce successful exact-zero
+  B8 output after input validation succeeds;
+- robust multiplication prevents avoidable intermediate overflow and
+  underflow;
+- unavoidable final underflow to positive zero is successful;
+- genuine unrepresentable final drag produces
+  `BBTC_STATUS_NUMERICAL_FAILURE`;
+- evaluator diagnostic precedence and exact-zero failure output are frozen;
+- all three native precision families remain independent;
+- C, C++, and independent-consumer coverage is required;
+- the complete numerical robustness matrix is implemented;
+- normal, strict-warning, AddressSanitizer, and UndefinedBehaviorSanitizer
+  gates remain green; and
+- G-functions, ballistic coefficient, attitude aerodynamics, provider
+  composition, Earth-specific behavior, and Cubes of Honor integration remain
+  deferred.
