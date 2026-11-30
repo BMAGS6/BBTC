@@ -783,6 +783,139 @@ static_assert(
 );
 
 
+
+using bbtc_test_inertial_drag_provider_validate_float_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_constant_drag_provider_config_float_t*
+);
+using bbtc_test_inertial_drag_provider_validate_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_constant_drag_provider_config_double_t*
+);
+using bbtc_test_inertial_drag_provider_validate_long_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_constant_drag_provider_config_long_double_t*
+);
+
+using bbtc_test_inertial_drag_provider_bind_float_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_constant_drag_provider_config_float_t*,
+    bbtc_eb_state_derivative_provider_float_t*
+);
+using bbtc_test_inertial_drag_provider_bind_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_constant_drag_provider_config_double_t*,
+    bbtc_eb_state_derivative_provider_double_t*
+);
+using bbtc_test_inertial_drag_provider_bind_long_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_constant_drag_provider_config_long_double_t*,
+    bbtc_eb_state_derivative_provider_long_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            &bbtc_eb_inertial_constant_drag_provider_config_validate_float
+        ),
+        bbtc_test_inertial_drag_provider_validate_float_fn
+    >::value,
+    "float EB2.3 config validator must use the frozen signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            &bbtc_eb_inertial_constant_drag_provider_config_validate_double
+        ),
+        bbtc_test_inertial_drag_provider_validate_double_fn
+    >::value,
+    "double EB2.3 config validator must use the frozen signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            &bbtc_eb_inertial_constant_drag_provider_config_validate_long_double
+        ),
+        bbtc_test_inertial_drag_provider_validate_long_double_fn
+    >::value,
+    "long-double EB2.3 config validator must use the frozen signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_inertial_constant_drag_provider_bind_float),
+        bbtc_test_inertial_drag_provider_bind_float_fn
+    >::value,
+    "float EB2.3 binder must use the frozen signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_inertial_constant_drag_provider_bind_double),
+        bbtc_test_inertial_drag_provider_bind_double_fn
+    >::value,
+    "double EB2.3 binder must use the frozen signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_inertial_constant_drag_provider_bind_long_double),
+        bbtc_test_inertial_drag_provider_bind_long_double_fn
+    >::value,
+    "long-double EB2.3 binder must use the frozen signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_inertial_constant_drag_provider_config_double_t{}
+                .projectile
+        ),
+        bbtc_eb_projectile_properties_double_t
+    >::value,
+    "EB2.3 projectile configuration must be stored by value"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_inertial_constant_drag_provider_config_double_t{}
+                .constant_force_moment
+        ),
+        bbtc_eb_force_moment_double_t
+    >::value,
+    "EB2.3 constant force/moment must be stored by value"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_inertial_constant_drag_provider_config_double_t{}
+                .reference_frame_provider
+        ),
+        bbtc_eb_reference_frame_provider_double_t
+    >::value,
+    "EB2.3 B7 descriptor must be stored by value"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_inertial_constant_drag_provider_config_double_t{}
+                .environment_provider
+        ),
+        bbtc_eb_environment_provider_double_t
+    >::value,
+    "EB2.3 B5 descriptor must be stored by value"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_inertial_constant_drag_provider_config_double_t{}
+                .drag_model
+        ),
+        bbtc_eb_constant_drag_model_double_t
+    >::value,
+    "EB2.3 drag model must be stored by value"
+);
+
 using bbtc_test_rk4_float_fn = bbtc_status_e (*)(
     const bbtc_eb_state_derivative_provider_float_t*,
     float,

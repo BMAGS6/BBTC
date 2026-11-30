@@ -788,6 +788,126 @@ check_external_ballistics_inertial_vacuum_provider_contract(void)
 
 
 /**
+ * @brief Inertial B7 callback for the EB2.3 independent-consumer fixture.
+ */
+static bbtc_status_e
+consumer_inertial_drag_frame_provider(
+    const void* context,
+    const bbtc_eb_vec3_double_t* position_reference_m,
+    double time_s,
+    bbtc_eb_reference_frame_sample_double_t* out_sample
+)
+{
+    (void)context;
+    (void)position_reference_m;
+    (void)time_s;
+
+    *out_sample = (bbtc_eb_reference_frame_sample_double_t){0};
+    return BBTC_STATUS_SUCCESS;
+}
+
+
+/**
+ * @brief Stationary-air B5 callback for the EB2.3 independent consumer.
+ */
+static bbtc_status_e
+consumer_inertial_drag_environment_provider(
+    const void* context,
+    const bbtc_eb_vec3_double_t* position_world_m,
+    double time_s,
+    bbtc_eb_environment_sample_double_t* out_sample
+)
+{
+    (void)context;
+    (void)position_world_m;
+    (void)time_s;
+
+    *out_sample = (bbtc_eb_environment_sample_double_t)
+    {
+        .temperature_k = 1.0,
+        .air_density_kg_per_m3 = 2.0,
+        .speed_of_sound_m_per_s = 5.0
+    };
+    return BBTC_STATUS_SUCCESS;
+}
+
+
+/**
+ * @brief Verifies EB2.3 composition through an independent downstream consumer.
+ *
+ * @return `EXIT_SUCCESS` when one bound native-double derivative includes the
+ *         expected constant load plus constant-coefficient drag.
+ */
+static int
+check_external_ballistics_inertial_constant_drag_provider_contract(void)
+{
+    const bbtc_eb_inertial_constant_drag_provider_config_double_t config =
+    {
+        .projectile =
+        {
+            .principal_inertia =
+            {
+                .moment_about_x_kg_m2 = 3.0,
+                .moment_about_y_kg_m2 = 3.0,
+                .moment_about_z_kg_m2 = 3.0
+            },
+            .mass_kg = 2.0,
+            .reference_diameter_m = 1.0,
+            .reference_area_m2 = 2.0
+        },
+        .constant_force_moment =
+        {
+            .applied_force_reference_n = {.x = 4.0}
+        },
+        .reference_frame_provider =
+        {
+            .sample = consumer_inertial_drag_frame_provider,
+            .context = NULL
+        },
+        .environment_provider =
+        {
+            .sample = consumer_inertial_drag_environment_provider,
+            .context = NULL
+        },
+        .drag_model =
+        {
+            .drag_coefficient = 0.5
+        }
+    };
+
+    const bbtc_eb_rigid_body_state_double_t state =
+    {
+        .orientation_world_from_body = {.w = 1.0},
+        .velocity_m_per_s = {.x = 3.0, .y = 4.0},
+        .time_s = 0.0
+    };
+
+    bbtc_eb_state_derivative_provider_double_t provider = {0};
+    bbtc_eb_rigid_body_state_derivative_double_t derivative = {0};
+
+    return bbtc_eb_inertial_constant_drag_provider_config_validate_double(
+               &config
+           ) == BBTC_STATUS_SUCCESS
+            && bbtc_eb_inertial_constant_drag_provider_bind_double(
+                &config,
+                &provider
+            ) == BBTC_STATUS_SUCCESS
+            && provider.context == &config
+            && bbtc_eb_state_derivative_provider_evaluate_double(
+                &provider,
+                &state,
+                &derivative
+            ) == BBTC_STATUS_SUCCESS
+            && derivative.position_derivative_reference_m_per_s.x == 3.0
+            && derivative.position_derivative_reference_m_per_s.y == 4.0
+            && derivative.velocity_derivative_reference_m_per_s2.x == -5.5
+            && derivative.velocity_derivative_reference_m_per_s2.y == -10.0
+            && derivative.velocity_derivative_reference_m_per_s2.z == 0.0
+        ? EXIT_SUCCESS
+        : EXIT_FAILURE;
+}
+
+/**
  * @brief Verifies precision-qualified geometry through the consumer target.
  *
  * @return `EXIT_SUCCESS` when the geometry contract works; otherwise
@@ -1628,6 +1748,11 @@ int main(void)
         return EXIT_FAILURE;
     }
 
+    if (check_external_ballistics_inertial_constant_drag_provider_contract()
+        != EXIT_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
     if (check_geometry_contract() != EXIT_SUCCESS)
         return EXIT_FAILURE;
 
