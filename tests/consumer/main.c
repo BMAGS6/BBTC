@@ -227,6 +227,57 @@ check_external_ballistics_relative_air_contract(void)
         : EXIT_FAILURE;
 }
 
+
+/**
+ * @brief Verifies EB2.2 constant drag through the independent consumer.
+ *
+ * Binary-exact values verify umbrella-header visibility, static-library
+ * linkage, the native-double model, the frozen evaluator signature, force
+ * direction, drag magnitude, and exact-zero aerodynamic moment.
+ *
+ * @return `EXIT_SUCCESS` when the expected B8 drag load is produced;
+ *         otherwise `EXIT_FAILURE`.
+ */
+static int
+check_external_ballistics_constant_drag_contract(void)
+{
+    const bbtc_eb_constant_drag_model_double_t model =
+    {
+        .drag_coefficient = 0.5
+    };
+
+    const bbtc_eb_relative_air_double_t relative_air =
+    {
+        .projectile_relative_to_air_velocity_world_m_per_s =
+        {
+            .x = 3.0,
+            .y = 4.0,
+            .z = 0.0
+        },
+        .projectile_relative_to_air_speed_m_per_s = 5.0,
+        .mach_number = 1.0,
+        .dynamic_pressure_pa = 10.0
+    };
+
+    bbtc_eb_force_moment_double_t force_moment = {0};
+
+    return bbtc_eb_constant_drag_evaluate_double(
+               2.0,
+               &model,
+               &relative_air,
+               &force_moment
+           ) == BBTC_STATUS_SUCCESS
+            && force_moment.applied_force_reference_n.x == -6.0
+            && force_moment.applied_force_reference_n.y == -8.0
+            && force_moment.applied_force_reference_n.z == 0.0
+            && force_moment.applied_moment_body_n_m.x == 0.0
+            && force_moment.applied_moment_body_n_m.y == 0.0
+            && force_moment.applied_moment_body_n_m.z == 0.0
+        ? EXIT_SUCCESS
+        : EXIT_FAILURE;
+}
+
+
 /**
  * @brief Native-double environment callback for the independent consumer.
  */
@@ -1533,6 +1584,9 @@ int main(void)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_relative_air_contract() != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+
+    if (check_external_ballistics_constant_drag_contract() != EXIT_SUCCESS)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_environment_provider_contract()

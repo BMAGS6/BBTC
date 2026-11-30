@@ -314,6 +314,116 @@ static_assert(
     "long-double EB2.1 evaluator must use the frozen native signature"
 );
 
+
+#define BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(TYPE, SCALAR_TYPE)           \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.drag_coefficient),                            \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB2.2 constant-drag model must use its native scalar family"      \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, drag_coefficient) == 0,                            \
+        "EB2.2 drag_coefficient must be the first model field"             \
+    )
+
+BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(
+    bbtc_eb_constant_drag_model_float_t,
+    float
+);
+BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(
+    bbtc_eb_constant_drag_model_double_t,
+    double
+);
+BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(
+    bbtc_eb_constant_drag_model_long_double_t,
+    long double
+);
+
+#undef BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL
+
+using bbtc_test_constant_drag_validate_float_fn = bbtc_status_e (*)(
+    const bbtc_eb_constant_drag_model_float_t*
+);
+
+using bbtc_test_constant_drag_validate_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_constant_drag_model_double_t*
+);
+
+using bbtc_test_constant_drag_validate_long_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_constant_drag_model_long_double_t*
+);
+
+using bbtc_test_constant_drag_evaluate_float_fn = bbtc_status_e (*)(
+    float,
+    const bbtc_eb_constant_drag_model_float_t*,
+    const bbtc_eb_relative_air_float_t*,
+    bbtc_eb_force_moment_float_t*
+);
+
+using bbtc_test_constant_drag_evaluate_double_fn = bbtc_status_e (*)(
+    double,
+    const bbtc_eb_constant_drag_model_double_t*,
+    const bbtc_eb_relative_air_double_t*,
+    bbtc_eb_force_moment_double_t*
+);
+
+using bbtc_test_constant_drag_evaluate_long_double_fn = bbtc_status_e (*)(
+    long double,
+    const bbtc_eb_constant_drag_model_long_double_t*,
+    const bbtc_eb_relative_air_long_double_t*,
+    bbtc_eb_force_moment_long_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_constant_drag_model_validate_float),
+        bbtc_test_constant_drag_validate_float_fn
+    >::value,
+    "float EB2.2 validator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_constant_drag_model_validate_double),
+        bbtc_test_constant_drag_validate_double_fn
+    >::value,
+    "double EB2.2 validator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_constant_drag_model_validate_long_double),
+        bbtc_test_constant_drag_validate_long_double_fn
+    >::value,
+    "long-double EB2.2 validator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_constant_drag_evaluate_float),
+        bbtc_test_constant_drag_evaluate_float_fn
+    >::value,
+    "float EB2.2 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_constant_drag_evaluate_double),
+        bbtc_test_constant_drag_evaluate_double_fn
+    >::value,
+    "double EB2.2 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_constant_drag_evaluate_long_double),
+        bbtc_test_constant_drag_evaluate_long_double_fn
+    >::value,
+    "long-double EB2.2 evaluator must use the frozen native signature"
+);
+
 static_assert(
     std::is_same<
         decltype(bbtc_eb_environment_provider_float_t{}.sample),

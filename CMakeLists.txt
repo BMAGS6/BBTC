@@ -29,6 +29,7 @@ add_library(
     include/bbtc/bbtc.h
     include/bbtc/diagnostics.h
     include/bbtc/external_ballistics.h
+    include/bbtc/external_ballistics/constant_drag.h
     include/bbtc/external_ballistics/environment.h
     include/bbtc/external_ballistics/environment_provider.h
     include/bbtc/external_ballistics/force_moment.h
@@ -64,6 +65,7 @@ add_library(
     include/bbtc/precision.h
     include/bbtc/status.h
     src/diagnostics.c
+    src/external/constant_drag.c
     src/external/environment.c
     src/external/environment_provider.c
     src/external/force_moment.c
