@@ -151,9 +151,10 @@ sample_frame_float(
             out_sample->gravitational_acceleration_reference_m_per_s2.x =
                 -position_reference_m->x;
             return BBTC_STATUS_SUCCESS;
-    }
 
-    return BBTC_STATUS_INTERNAL_INVARIANT_FAILURE;
+        default:
+            return BBTC_STATUS_INTERNAL_INVARIANT_FAILURE;
+    }
 }
 
 
@@ -196,9 +197,10 @@ sample_frame_double(
             out_sample->gravitational_acceleration_reference_m_per_s2.x =
                 -position_reference_m->x;
             return BBTC_STATUS_SUCCESS;
-    }
 
-    return BBTC_STATUS_INTERNAL_INVARIANT_FAILURE;
+        default:
+            return BBTC_STATUS_INTERNAL_INVARIANT_FAILURE;
+    }
 }
 
 
@@ -241,9 +243,10 @@ sample_frame_long_double(
             out_sample->gravitational_acceleration_reference_m_per_s2.x =
                 -position_reference_m->x;
             return BBTC_STATUS_SUCCESS;
-    }
 
-    return BBTC_STATUS_INTERNAL_INVARIANT_FAILURE;
+        default:
+            return BBTC_STATUS_INTERNAL_INVARIANT_FAILURE;
+    }
 }
 
 
