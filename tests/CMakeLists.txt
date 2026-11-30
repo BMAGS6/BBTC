@@ -838,6 +838,31 @@ add_test(
     NAME bbtc.eb_inertial_constant_drag_provider
     COMMAND bbtc_test_eb_inertial_constant_drag_provider
 )
+
+add_executable(
+    bbtc_test_eb_inertial_constant_drag_propagation
+    test_eb_inertial_constant_drag_propagation.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_inertial_constant_drag_propagation
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_inertial_constant_drag_propagation
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_inertial_constant_drag_propagation
+    COMMAND bbtc_test_eb_inertial_constant_drag_propagation
+)
+
 add_executable(
     bbtc_test_eb_math_internal
     test_eb_math_internal.c
