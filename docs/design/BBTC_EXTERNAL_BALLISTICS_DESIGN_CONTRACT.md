@@ -1,10 +1,10 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.5.0
+**Contract version:** 0.6.0
 
-**Project phase:** EB2.3
+**Project phase:** EB2.4
 
-**Applies to:** `rewrite/eb2_3_drag_composition_v1`
+**Applies to:** `rewrite/eb2_4_drag_propagation_v1`
 
 **Status:** Accepted
 
@@ -7301,3 +7301,483 @@ EB2.3 is contract-ready for implementation when:
 - rotating-frame dynamics, higher-fidelity aerodynamics, EB2.4 propagation
   validation, Earth-specific behavior, and Cubes of Honor integration remain
   deferred.
+
+## 52. EB2.4 analytic constant-drag propagation validation
+
+### 52.1 Scope and architectural role
+
+EB2.4 is a validation-only milestone for the already accepted and implemented
+constant-drag propagation stack.
+
+It introduces no new production physics model, no new public production API,
+no new state representation, and no new numerical integrator. Its purpose is
+to demonstrate that the existing production pipeline reproduces independent
+analytic solutions for quadratic drag over multiple B11 fixed-step RK4 steps.
+
+The complete production path under validation is:
+
+```text
+B11 fixed-step RK4
+    -> B10 state-derivative dispatch
+        -> EB2.3 inertial constant-drag provider composition
+            -> B7 inertial reference-frame sampling
+            -> B5 environment sampling
+            -> EB2.1 projectile-relative-air evaluation
+            -> EB2.2 constant-drag force evaluation
+            -> EB1.1 inertial rigid-body derivative evaluation
+```
+
+EB2.4 SHALL NOT alter the accepted semantics of B5, B7, B10, B11, EB1.1,
+EB2.1, EB2.2, or EB2.3 merely to make a validation case pass.
+
+If EB2.4 exposes an independently demonstrated production defect, any
+production correction SHALL be reviewed explicitly rather than hidden inside
+the validation milestone.
+
+### 52.2 Validation implementation boundary
+
+EB2.4 SHALL add exactly one dedicated validation source:
+
+```text
+tests/test_eb_inertial_constant_drag_propagation.c
+```
+
+CTest SHALL register exactly:
+
+```text
+bbtc.eb_inertial_constant_drag_propagation
+```
+
+The only expected build-system change is the corresponding test registration in
+`tests/CMakeLists.txt`.
+
+No new public header, production source file, library target, mandatory
+dependency, C++ API surface, or independent-consumer API fixture is introduced
+by EB2.4.
+
+With the dedicated EB2.4 test added to the current 38-test suite, the expected
+suite size is 39 tests.
+
+### 52.3 Common analytic drag model
+
+The nonzero-drag analytic oracles use a uniform inertial frame with zero true
+gravity and a uniform environment whose physical sample is independent of
+position, time, callback count, and callback order.
+
+Unless an oracle states otherwise, use:
+
+```text
+projectile mass             m     = 2 kg
+projectile reference area   A_ref = 2 m^2
+drag coefficient            C_D   = 0.5
+air density                 rho   = 2 kg/m^3
+constant body moment              = (0, 0, 0) N*m
+constant applied force            = (0, 0, 0) N
+true gravity                      = (0, 0, 0) m/s^2
+```
+
+The B4 environment SHALL also contain finite values satisfying the accepted B4
+domain, including a strictly positive temperature and a strictly positive speed
+of sound because density is positive. Unless an oracle states otherwise, freeze
+the remaining B4 scalar values as:
+
+```text
+temperature_k          = 1.0 K
+absolute_pressure_pa   = 0 Pa
+speed_of_sound_m_per_s = 10 m/s
+```
+
+These deliberately simple validation-domain values do not assert an
+equation-of-state closure. Air velocity remains oracle-specific.
+
+For these constants define the independent quadratic-drag coefficient:
+
+```text
+k = rho * C_D * A_ref / (2 * m)
+  = 0.5 1/m
+```
+
+For projectile velocity `v` and constant air velocity `u`, define relative
+velocity:
+
+```text
+w = v - u
+```
+
+The translational drag equation is therefore:
+
+```text
+dv/dt = -k * |w| * w
+```
+
+for the zero-gravity, zero-other-force validation cases.
+
+The oracle calculation SHALL derive expected values directly from the equations
+in this section using matching native-family arithmetic and native-family
+`log` functions. It SHALL NOT call EB1.1, EB2.1, EB2.2, EB2.3, B10, or B11 to
+manufacture expected values.
+
+### 52.4 Fresh-run and provider-determinism requirements
+
+Every convergence run SHALL construct a fresh candidate state, fresh EB2.3
+configuration, fresh bound B10 descriptor, and fresh caller-owned B5/B7
+diagnostic contexts.
+
+A finer-step run MUST NOT begin from a state produced by a coarser run.
+
+The physical sample returned by each validation B5 or B7 callback SHALL be a
+pure function of immutable configured test data and the callback's explicit
+arguments. Callback request counters may be stored in caller-owned context for
+diagnostic verification, but returned physics MUST NOT depend on those counters
+or on callback history.
+
+A local propagation helper MAY repeatedly invoke the accepted B11 step
+function. It SHALL stop immediately on the first non-success status and
+propagate that status to the validation test without attempting later steps.
+
+### 52.5 Fixed-step convergence schedule and error rule
+
+The three nonzero-drag analytic oracles SHALL each use fresh propagations over
+the common interval:
+
+```text
+T = 1.0 s
+```
+
+with:
+
+```text
+h0 = 0.5   s  -> 2 steps
+h1 = 0.25  s  -> 4 steps
+h2 = 0.125 s  -> 8 steps
+```
+
+For each oracle and precision family, define `e(h)` as the maximum absolute
+error among the translational position and velocity components identified by
+that oracle.
+
+Each error MUST be finite and strictly positive, and the three runs MUST
+satisfy:
+
+```text
+e(h0) > e(h1) > e(h2)
+e(h0) / e(h1) >= 10
+e(h1) / e(h2) >= 10
+```
+
+The ratio floor is an end-to-end regression criterion consistent with the
+accepted fourth-order RK4 method while retaining practical margin for native
+floating-point rounding. It is not a replacement mathematical definition of
+RK4 order.
+
+All expected values, error calculations, and convergence ratios SHALL remain
+native to the selected float, double, or long-double family. No family may
+route its oracle or measured result through double.
+
+### 52.6 Oracle A: one-dimensional stationary-air quadratic drag
+
+All three native precision families SHALL validate positive +X motion through
+stationary uniform air with:
+
+```text
+x(0)  = 0 m
+v_x(0) = 4 m/s
+u_x    = 0 m/s
+```
+
+and all other translational components initially zero.
+
+Because relative velocity remains positive along +X over the validation
+interval:
+
+```text
+dv_x/dt = -k * v_x^2
+```
+
+with exact solution:
+
+```text
+v_x(t) = v0 / (1 + k * v0 * t)
+
+x(t) = x0 + log(1 + k * v0 * t) / k
+```
+
+At `T = 1 s` with `k = 0.5 1/m` and `v0 = 4 m/s`:
+
+```text
+v_x(T) = 4/3 m/s
+x(T)   = 2 * log(3) m
+```
+
+The matching native `logf`, `log`, or `logl` family SHALL be used for the
+analytic oracle.
+
+For this oracle:
+
+```text
+e(h) = max(
+    abs(x_numeric(T)  - x_exact(T)),
+    abs(vx_numeric(T) - vx_exact(T))
+)
+```
+
+The Y/Z position and velocity components SHALL remain zero within the
+validation comparison policy.
+
+### 52.7 Oracle B: one-dimensional uniform moving air
+
+All three native precision families SHALL validate constant +X air motion:
+
+```text
+x(0)   = 0 m
+v_x(0) = 5 m/s
+u_x    = 1 m/s
+```
+
+with all other translational components initially zero.
+
+Define:
+
+```text
+w0 = v_x(0) - u_x = 4 m/s
+```
+
+For positive relative velocity:
+
+```text
+w(t) = w0 / (1 + k * w0 * t)
+
+v_x(t) = u_x + w(t)
+
+x(t) = x0 + u_x * t
+             + log(1 + k * w0 * t) / k
+```
+
+At `T = 1 s`:
+
+```text
+v_x(T) = 7/3 m/s
+x(T)   = 1 + 2 * log(3) m
+```
+
+This oracle specifically validates the accepted EB2.1
+projectile-minus-air sign convention through the full EB2.3/B11 propagation
+path rather than only at the derived-flow unit-test boundary.
+
+For this oracle:
+
+```text
+e(h) = max(
+    abs(x_numeric(T)  - x_exact(T)),
+    abs(vx_numeric(T) - vx_exact(T))
+)
+```
+
+The Y/Z position and velocity components SHALL remain zero within the
+validation comparison policy.
+
+### 52.8 Oracle C: three-dimensional constant-direction drag
+
+All three native precision families SHALL validate a non-axis-aligned initial
+velocity through stationary uniform air:
+
+```text
+r(0) = (1, -2, 3) m
+v(0) = (3, -4, 0) m/s
+u    = (0, 0, 0) m/s
+```
+
+The initial speed is exactly:
+
+```text
+V0 = 5 m/s
+```
+
+With no gravity or other applied force, drag remains exactly antiparallel to
+velocity. Therefore the velocity direction is constant and the exact vector
+solution is:
+
+```text
+v(t) = v0 / (1 + k * V0 * t)
+
+r(t) = r0
+     + (v0 / V0) * log(1 + k * V0 * t) / k
+```
+
+At `T = 1 s`:
+
+```text
+1 + k * V0 * T = 7/2
+
+v(T) = (6/7, -8/7, 0) m/s
+
+r_x(T) = 1  + (6/5) * log(7/2) m
+r_y(T) = -2 - (8/5) * log(7/2) m
+r_z(T) = 3 m
+```
+
+For this oracle:
+
+```text
+e(h) = max(
+    abs(rx_numeric(T) - rx_exact(T)),
+    abs(ry_numeric(T) - ry_exact(T)),
+    abs(rz_numeric(T) - rz_exact(T)),
+    abs(vx_numeric(T) - vx_exact(T)),
+    abs(vy_numeric(T) - vy_exact(T)),
+    abs(vz_numeric(T) - vz_exact(T))
+)
+```
+
+This case guards the full vector drag direction, reference-frame component
+handling, and preservation of a trajectory line that is not aligned with a
+coordinate axis.
+
+### 52.9 Stage-local B5/B7 sampling requirements
+
+For every successful nonzero-`C_D` EB2.4 propagation, the accepted B11 RK4
+method performs four derivative evaluations per completed step.
+
+Because EB2.3 samples B7 exactly once and B5 exactly once for each reached
+nonzero-`C_D` derivative evaluation, every successful analytic run SHALL
+observe exactly:
+
+```text
+h0: 2 B11 steps ->  8 B7 samples and  8 B5 samples
+h1: 4 B11 steps -> 16 B7 samples and 16 B5 samples
+h2: 8 B11 steps -> 32 B7 samples and 32 B5 samples
+```
+
+These counts are required independently for each fresh run.
+
+This requirement specifically guards against replacing stage-local environment
+or reference-frame sampling with one sample per completed timestep.
+
+EB2.4 does not redefine the already frozen EB2.3 per-request B7-before-B5
+failure precedence; the dedicated EB2.3 tests remain authoritative for that
+ordering.
+
+### 52.10 Rotational and state invariants
+
+The analytic drag oracles use:
+
+```text
+q_WB(0) = (0, 0, 0, 1)
+omega_B(0) = (0, 0, 0) rad/s
+```
+
+with finite positive principal inertias and zero applied body moment.
+
+Because EB2.2 constant drag produces exact-zero aerodynamic moment, the exact
+rotational solution is constant identity orientation and zero body angular
+velocity.
+
+Every successful final state SHALL:
+
+- pass the matching public B2 state validator;
+- retain identity orientation within the validation comparison policy;
+- retain zero body angular velocity within the validation comparison policy;
+- have `time_s` equal to the common analytic final time within the validation
+  comparison policy; and
+- contain no NaN or infinity.
+
+The validation MUST NOT add a fictitious aerodynamic moment merely to exercise
+rotational code.
+
+### 52.11 Required EB2.4 tests and certification gates
+
+EB2.4 validation SHALL verify at least:
+
+- the dedicated source is
+  `tests/test_eb_inertial_constant_drag_propagation.c`;
+- the CTest name is
+  `bbtc.eb_inertial_constant_drag_propagation`;
+- Oracle A stationary-air one-dimensional drag for float, double, and long
+  double;
+- Oracle B uniform-moving-air one-dimensional drag for all three families;
+- Oracle C non-axis-aligned three-dimensional drag for all three families;
+- every oracle uses fresh runs at `h = 0.5`, `0.25`, and `0.125` seconds over
+  the common one-second interval;
+- every oracle satisfies both required error-decrease ratios;
+- every successful run observes exactly four B7 and four B5 requests per B11
+  step;
+- every final state passes the matching public B2 validator;
+- rotational state remains unchanged for the zero-moment drag cases;
+- analytic expected values are produced independently of BBTC derivative,
+  aerodynamic, provider-composition, and integration implementations;
+- no precision family routes through another;
+- no production API or production physics is added merely to support
+  validation;
+- the complete suite contains 39 tests after the dedicated CTest entry is
+  added;
+- normal, strict-warning GCC, strict-warning Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain green; and
+- existing C++, independent-consumer, and previously sealed external-ballistics
+  tests remain green without requiring a new public API fixture.
+
+### 52.12 Deliberately deferred behavior
+
+EB2.4 does NOT define, implement, or validate:
+
+- Mach-dependent drag coefficients;
+- ballistic coefficients or G-functions;
+- aerodynamic coefficient tables or interpolation;
+- lift, angle of attack, sideslip, or center-of-pressure modeling;
+- aerodynamic body moments;
+- Magnus force, spin damping, yaw of repose, or other spin aerodynamics;
+- rotating/non-inertial reference-frame equations;
+- atmosphere reconstruction from pressure/temperature;
+- altitude-dependent atmosphere;
+- spatially or temporally varying wind fields beyond the already accepted
+  provider mechanism;
+- adaptive integration or local error control;
+- public trajectory storage, interpolation, or dense output;
+- event detection;
+- collision/contact response;
+- Earth-specific policy; or
+- Cubes of Honor coordinate/unit adapters, rendering, networking, damage, or
+  gameplay logic.
+
+Those remain later reviewed milestones.
+
+## 53. Acceptance criteria for EB2.4
+
+EB2.4 is contract-ready for validation implementation when:
+
+- contract version 0.6.0 is reviewed and changed from `Draft` to `Accepted`
+  before EB2.4 validation code is committed;
+- EB2.3 remains sealed at implementation commit
+  `66f902e529012da421deb48dd714f3a5e6759c48`;
+- EB2.4 is frozen as a validation-only milestone with no new production public
+  API or production physics by default;
+- the dedicated validation file and CTest name are frozen;
+- the complete production pipeline under test is frozen as
+  B11 -> B10 -> EB2.3 -> B7/B5 -> EB2.1 -> EB2.2 -> EB1.1;
+- the common nonzero-drag physical constants and `k = 0.5 1/m` are frozen;
+- every convergence run starts from fresh state/configuration/provider/context
+  storage;
+- the common final time is frozen as `T = 1.0 s`;
+- the convergence step sizes are frozen as `0.5`, `0.25`, and `0.125` seconds;
+- every analytic oracle requires strictly decreasing finite positive error and
+  both adjacent error ratios of at least 10;
+- Oracle A freezes the stationary-air exact solution
+  `v_x(T) = 4/3` and `x(T) = 2*log(3)`;
+- Oracle B freezes the uniform-moving-air exact solution
+  `v_x(T) = 7/3` and `x(T) = 1 + 2*log(3)`;
+- Oracle C freezes the non-axis-aligned mixed-sign 3-4-5 vector solution and
+  its exact logarithmic position;
+- each successful nonzero-drag B11 step requires exactly four B7 samples and
+  four B5 samples;
+- analytic expected values remain independent of BBTC's production derivative,
+  aerodynamic, composition, and integration functions;
+- all three native scalar families are required and remain independent;
+- final states remain valid and preserve the zero-moment rotational invariants;
+- the existing B2, B5, B7, B9, B10, B11, EB1.1, EB2.1, EB2.2, and EB2.3
+  public contracts remain unchanged unless an independently demonstrated defect
+  receives separate review;
+- the resulting suite size is 39 tests;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain green; and
+- higher-fidelity aerodynamics, rotating-frame dynamics, adaptive integration,
+  trajectory storage, Earth-specific behavior, collision, and Cubes of Honor
+  integration remain deferred.
