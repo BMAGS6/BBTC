@@ -1,6 +1,6 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.6.0
+**Contract version:** 0.6.1
 
 **Project phase:** EB2.4
 
@@ -7473,6 +7473,24 @@ RK4 order.
 All expected values, error calculations, and convergence ratios SHALL remain
 native to the selected float, double, or long-double family. No family may
 route its oracle or measured result through double.
+
+For state components whose exact analytic value is invariant or otherwise
+checked outside the convergence-error definition, EB2.4 SHALL use the same
+native-family comparison rule established by section 44.4:
+
+```text
+abs(actual - expected)
+    <= 4096 * epsilon_family * max(1, abs(expected))
+```
+
+using native-family arithmetic and the matching `FLT_EPSILON`, `DBL_EPSILON`,
+or `LDBL_EPSILON`.
+
+This comparison allowance applies to invariant state checks such as unchanged
+orthogonal position/velocity components, identity orientation, zero body
+angular velocity, and final simulation time. It does not alter the raw
+translational errors used for the convergence-ratio requirements in this
+section.
 
 ### 52.6 Oracle A: one-dimensional stationary-air quadratic drag
 
