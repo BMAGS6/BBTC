@@ -1,14 +1,14 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.7.0
+**Contract version:** 0.8.0
 
-**Project phase:** EB3.1
+**Project phase:** EB3.2
 
-**Applies to:** `rewrite/eb3_1_body_relative_air_v1`
+**Applies to:** `rewrite/eb3_2_aerodynamic_angles_v1`
 
 **Status:** Accepted
 
-**Date:** 2026-12-02
+**Date:** 2026-12-03
 
 ## 1. Purpose
 
@@ -8237,3 +8237,575 @@ EB3.1 is contract-ready for production implementation only when:
   UndefinedBehaviorSanitizer gates remain required; and
 - aerodynamic angles, coefficients, force/moment models, provider composition,
   spin aerodynamics, SLERP, and higher-fidelity behavior remain deferred.
+
+## 56. EB3.2 aerodynamic-angle kinematics contract
+
+EB3.2 converts one already evaluated EB3.1 projectile-relative-air vector in
+canonical projectile body axes into the conventional aerodynamic angle of
+attack and sideslip angle.
+
+EB3.2 remains a purely kinematic checkpoint. It introduces no aerodynamic
+coefficient, force, moment, center of pressure, wind-axis force model,
+provider composition, or integration behavior.
+
+### 56.1 Input physical quantity and sign convention
+
+EB3.2 consumes only the EB3.1 body-frame projectile-relative-air vector:
+
+```text
+v_PA_B = (u, v, w)
+```
+
+with the frozen EB2.1/EB3.1 physical sign convention:
+
+```text
+v_PA = v_P - v_A
+```
+
+and canonical BBTC body axes:
+
+```text
++X = forward / nose
++Y = body-right
++Z = body-down
+```
+
+Therefore:
+
+```text
+u = v_PA_B.x
+v = v_PA_B.y
+w = v_PA_B.z
+```
+
+The vector points in the direction the projectile moves relative to the local
+air mass.
+
+EB3.2 MUST NOT negate this vector or reinterpret it as incoming airflow,
+air-relative-to-projectile velocity, or a wind-direction vector.
+
+The incoming-flow direction, when a later model explicitly requires one, is
+the opposite physical vector and remains outside EB3.2.
+
+### 56.2 Angle-of-attack definition
+
+For every EB3.2-successful input, angle of attack is:
+
+```text
+alpha = atan2(w, u)
+```
+
+where `atan2` is the matching native-family operation.
+
+For ordinary forward relative flight (`u > 0`):
+
+- positive `w` produces positive angle of attack;
+- negative `w` produces negative angle of attack; and
+- `w == 0` produces exact zero angle of attack.
+
+With BBTC's +Z-down body convention, positive angle of attack therefore
+corresponds to the projectile nose being above the relative-flight direction
+in the body X-Z plane.
+
+EB3.2 permits backward relative flight (`u < 0`). It MUST NOT impose a
+small-angle or forward-flight-only restriction.
+
+The successful representable angle-of-attack range follows the matching
+native-family `atan2` result:
+
+```text
+-pi <= alpha <= +pi
+```
+
+When the body X-Z projection lies exactly on the negative X axis:
+
+```text
+u < 0
+w == 0
+```
+
+EB3.2 MUST canonicalize angle of attack to the positive branch endpoint
+`+pi`.
+
+A non-axis-aligned backward direction MUST NOT be remapped solely because
+native-family rounding produces the `-pi` endpoint. Such a result remains a
+valid representation of the branch-cut limit.
+
+### 56.3 Sideslip-angle definition
+
+Mathematically, define the body X-Z-plane projection magnitude as:
+
+```text
+r_xz = hypot(u, w)
+```
+
+and sideslip angle as:
+
+```text
+beta = atan2(v, r_xz)
+```
+
+This is algebraically equivalent, away from the singular cases defined below,
+to the conventional relation:
+
+```text
+beta = asin(v / |v_PA_B|)
+```
+
+The implementation MUST NOT require the unscaled mathematical value `r_xz` to
+be representable. For example, finite `u` and `w` may each be representable
+while `hypot(u, w)` is mathematically greater than the largest finite value in
+the active scalar family. The aerodynamic direction and both angles remain
+well-defined in that case.
+
+For robust evaluation, define:
+
+```text
+m_xz = max(abs(u), abs(w))
+```
+
+After pure-lateral rejection, `m_xz` is strictly positive. Then define the
+bounded X-Z projection ratio:
+
+```text
+h_xz = hypot(u / m_xz, w / m_xz)
+```
+
+so that:
+
+```text
+1 <= h_xz <= sqrt(2)
+```
+
+The sideslip angle MUST be evaluated using a common-scale ratio that does not
+require forming `m_xz * h_xz`.
+
+One acceptable native-family procedure is:
+
+```text
+if abs(v) <= m_xz:
+    beta = atan2(v / m_xz, h_xz)
+else:
+    s_v = +1 if v > 0, otherwise -1
+    beta = atan2(s_v, (m_xz / abs(v)) * h_xz)
+```
+
+This is mathematically equivalent to `atan2(v, r_xz)` while avoiding false
+overflow of the X-Z projection.
+
+If `m_xz / abs(v)` underflows to exact zero for an extremely lateral but still
+nondegenerate finite direction, EB3.2 MUST NOT treat that underflow as a domain
+or numerical failure. The native-family evaluated sideslip may then be exactly
+`+pi/2` or `-pi/2` even though the original X-Z projection was nonzero.
+
+Positive `v` produces positive sideslip and negative `v` produces negative
+sideslip.
+
+The representable successful sideslip range is therefore:
+
+```text
+-pi/2 <= beta <= +pi/2
+```
+
+Exact pure-lateral input remains outside domain even though an extremely
+lateral nondegenerate input may round to one of those endpoints.
+
+### 56.4 Directional degeneracies
+
+Aerodynamic angles require a defined relative-air direction.
+
+The exact zero vector:
+
+```text
+(u, v, w) = (0, 0, 0)
+```
+
+has no aerodynamic direction. EB3.2 MUST return:
+
+```text
+BBTC_STATUS_OUTSIDE_DOMAIN
+```
+
+and leave a nonnull output as the exact all-zero result.
+
+The nonzero pure-lateral case:
+
+```text
+u == 0
+w == 0
+v != 0
+```
+
+also MUST return:
+
+```text
+BBTC_STATUS_OUTSIDE_DOMAIN
+```
+
+because `beta` approaches positive or negative `pi/2`, but angle of attack is
+not uniquely defined when the body X-Z-plane projection is exactly zero.
+
+EB3.2 MUST NOT silently accept the implementation-defined or library-defined
+value of `atan2(0, 0)` as a physical angle-of-attack convention.
+
+No arbitrary angle is invented for either degeneracy.
+
+A finite input with a nonzero X-Z-plane projection remains mathematically
+eligible regardless of how small that projection is.
+
+### 56.5 Signed-zero canonicalization
+
+IEEE signed zero is a numerical representation detail and MUST NOT change the
+physical aerodynamic-angle convention.
+
+After finite-input validation and before angle evaluation, each exact-zero
+component of the locally copied body-frame vector MUST be treated
+mathematically as positive zero.
+
+Consequently:
+
+- forward axial relative flight produces exact `alpha = +0` and `beta = +0`;
+- backward axial relative flight canonicalizes to `alpha = +pi` and
+  `beta = +0`; and
+- negative-zero vector components MUST NOT independently select `-0`, `-pi`,
+  or another physically different output.
+
+### 56.6 Public API boundary
+
+EB3.2 introduces the public header:
+
+```text
+include/bbtc/external_ballistics/aerodynamic_angles.h
+```
+
+and production implementation:
+
+```text
+src/external/aerodynamic_angles.c
+```
+
+The result families are:
+
+```c
+typedef struct bbtc_eb_aerodynamic_angles_float_t
+{
+    float angle_of_attack_rad;
+    float sideslip_angle_rad;
+}
+bbtc_eb_aerodynamic_angles_float_t;
+
+typedef struct bbtc_eb_aerodynamic_angles_double_t
+{
+    double angle_of_attack_rad;
+    double sideslip_angle_rad;
+}
+bbtc_eb_aerodynamic_angles_double_t;
+
+typedef struct bbtc_eb_aerodynamic_angles_long_double_t
+{
+    long double angle_of_attack_rad;
+    long double sideslip_angle_rad;
+}
+bbtc_eb_aerodynamic_angles_long_double_t;
+```
+
+The field names, declaration order, meanings, and native precision-family types
+are frozen by this contract once accepted.
+
+The public evaluator family is:
+
+```c
+bbtc_status_e
+bbtc_eb_aerodynamic_angles_evaluate_float(
+    const bbtc_eb_vec3_float_t*
+        projectile_relative_to_air_velocity_body_m_per_s,
+    bbtc_eb_aerodynamic_angles_float_t* out_aerodynamic_angles
+);
+
+bbtc_status_e
+bbtc_eb_aerodynamic_angles_evaluate_double(
+    const bbtc_eb_vec3_double_t*
+        projectile_relative_to_air_velocity_body_m_per_s,
+    bbtc_eb_aerodynamic_angles_double_t* out_aerodynamic_angles
+);
+
+bbtc_status_e
+bbtc_eb_aerodynamic_angles_evaluate_long_double(
+    const bbtc_eb_vec3_long_double_t*
+        projectile_relative_to_air_velocity_body_m_per_s,
+    bbtc_eb_aerodynamic_angles_long_double_t* out_aerodynamic_angles
+);
+```
+
+EB3.2 intentionally consumes the minimal body-frame vector rather than a full
+rigid-body state, EB2.1 result, environment sample, or provider object.
+
+The result intentionally contains no relative speed, Mach number, dynamic
+pressure, total-incidence angle, aerodynamic-roll angle, coefficient, force,
+moment, or validity flag.
+
+No input/output aliasing or overlapping-storage behavior is promised because
+the input vector and result structure are distinct public types. Partially
+overlapping or type-punned storage is outside the contract.
+
+### 56.7 Precision-family and mathematical requirements
+
+The float evaluator MUST use native `float` arithmetic and the matching
+`atan2f`, `hypotf`, `fabsf`, and `fmaxf` operations where required.
+
+The double evaluator MUST use native `double` arithmetic and the matching
+`atan2`, `hypot`, `fabs`, and `fmax` operations where required.
+
+The long-double evaluator MUST use native `long double` arithmetic and the
+matching `atan2l`, `hypotl`, `fabsl`, and `fmaxl` operations where required.
+
+No evaluator may route storage, validation, trigonometric evaluation,
+hypotenuse evaluation, magnitude comparison, or intermediate arithmetic
+through another scalar family.
+
+EB3.2 MUST NOT compute sideslip using a naive squared norm such as:
+
+```text
+sqrt(u*u + w*w)
+```
+
+when the matching native-family `hypot` operation is available.
+
+EB3.2 also MUST NOT require an unscaled `hypot(u, w)` result to be
+representable when the mathematically defined aerodynamic angles themselves
+are representable.
+
+The implementation MUST use the scaled-ratio sideslip procedure defined in
+section 56.3 or an algebraically equivalent native-family strategy that:
+
+- preserves success for every finite nondegenerate direction whose final
+  angles are representable;
+- avoids false numerical failure caused solely by overflow of the unscaled
+  X-Z projection magnitude; and
+- permits an extremely lateral nondegenerate direction to round to
+  `+pi/2` or `-pi/2` without being reclassified as pure lateral.
+
+EB3.2 MUST NOT require normalization of the complete input vector before angle
+evaluation. Aerodynamic angles are direction quantities and therefore invariant
+under multiplication of the complete nonzero input vector by a positive finite
+scalar, subject to the scaled vector itself remaining representable and to
+native-family rounding.
+
+### 56.8 Validation and diagnostic precedence
+
+For each precision family, processing and failure precedence is:
+
+1. null output pointer -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. null body-frame relative-air input pointer ->
+   `BBTC_STATUS_INVALID_ARGUMENT`, with nonnull output cleared to exact zero;
+3. copy the complete three-component input vector into local storage before
+   modifying caller output;
+4. clear caller output to the exact all-zero result;
+5. any NaN among the three local input components ->
+   `BBTC_STATUS_NAN_INPUT`;
+6. otherwise any positive or negative infinity among the three local input
+   components -> `BBTC_STATUS_NONFINITE_INPUT`;
+7. otherwise exact zero relative-air vector ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+8. otherwise exact pure-lateral input with zero X-Z projection ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+9. otherwise failure of the required robust scaled-ratio or angle arithmetic
+   to produce finite representable output -> `BBTC_STATUS_NUMERICAL_FAILURE`;
+10. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+Every failure for which the output pointer is nonnull MUST leave both output
+members as exact zero.
+
+Generated NaN or infinity from otherwise valid finite input maps to
+`BBTC_STATUS_NUMERICAL_FAILURE`.
+
+No partially completed angle result may be committed to caller storage.
+
+### 56.9 Successful evaluation procedure
+
+After successful input validation, EB3.2 MUST:
+
+```text
+1. canonicalize each exact-zero local component to positive zero;
+2. compute m_xz = max(abs(u), abs(w));
+3. reject the input as pure lateral if m_xz == 0;
+4. compute h_xz = hypot(u / m_xz, w / m_xz);
+5. if u < 0 and w == 0:
+       alpha = abs(atan2(w, u))
+   otherwise:
+       alpha = atan2(w, u);
+6. compute beta through the robust common-scale procedure from section 56.3;
+7. verify the generated angles are finite;
+8. canonicalize exact-zero generated angles to positive zero;
+9. commit the complete two-angle result only after all operations succeed.
+```
+
+The exact-negative-X-projection rule uses the matching native-family `atan2`
+and absolute-value operation so the positive branch endpoint is selected
+without requiring a separately defined pi constant.
+
+The implementation MUST NOT depend on a non-standard `M_PI` macro and MUST NOT
+route endpoint handling through another scalar family.
+
+### 56.10 Physical and mathematical invariants
+
+For every successful EB3.2 evaluation:
+
+- multiplying the complete input vector by a positive finite scalar does not
+  change either aerodynamic angle except for native-family rounding;
+- the sign convention remains projectile-relative-to-air, never incoming flow;
+- exact forward axial relative flight gives `alpha = 0`, `beta = 0`;
+- positive body-Z relative velocity produces positive angle of attack during
+  forward flight;
+- positive body-Y relative velocity produces positive sideslip;
+- an exact negative-X body X-Z projection canonicalizes to
+  `alpha = +pi`;
+- non-axis-aligned backward directions retain the matching native-family
+  `atan2` branch result without endpoint remapping;
+- `alpha` lies in `[-pi, +pi]`;
+- `beta` lies in `[-pi/2, +pi/2]` for every successful result;
+- a successful `beta == +/-pi/2` result does not imply that the original input
+  was exactly pure lateral, because an extremely lateral finite direction may
+  round to that endpoint; and
+- caller-owned input is never modified.
+
+### 56.11 Required validation coverage
+
+The dedicated EB3.2 test source is:
+
+```text
+tests/test_eb_aerodynamic_angles.c
+```
+
+with CTest name:
+
+```text
+bbtc.eb_aerodynamic_angles
+```
+
+Both names are frozen once this contract is accepted.
+
+The implementation checkpoint MUST cover all three native scalar families.
+
+For non-exact expected angles, the native-family comparison policy is:
+
+```text
+abs(actual - expected)
+    <= 256 * epsilon_family * max(1, abs(expected))
+```
+
+using exactly `FLT_EPSILON`, `DBL_EPSILON`, or `LDBL_EPSILON` for the active
+family.
+
+Required coverage includes at least:
+
+- exact forward-axis input;
+- positive and negative angle of attack;
+- positive and negative sideslip;
+- combined nonzero angle of attack and sideslip;
+- independently calculated 45-degree cases;
+- backward-axis canonical `+pi` behavior;
+- negative-zero canonicalization;
+- positive-scale invariance;
+- very large finite inputs that would overflow naive squared norms;
+- a finite case such as `u = w = MAX` for which the mathematical unscaled
+  X-Z projection exceeds the active scalar maximum but the aerodynamic angles
+  remain representable and MUST succeed;
+- a strongly lateral finite case with a nonzero minimal or subnormal X-Z
+  component and a near-maximum lateral component, demonstrating that the input
+  remains nondegenerate even if `beta` rounds to `+pi/2` or `-pi/2`;
+- non-axis-aligned directions immediately above and below the negative-X
+  branch cut, demonstrating finite native-family `atan2` results without
+  forced endpoint remapping;
+- very small finite inputs that remain directionally defined;
+- mixed extreme component magnitudes;
+- exact-zero-vector domain rejection;
+- nonzero pure-lateral domain rejection;
+- NaN precedence over infinity across the complete input vector;
+- null-pointer behavior;
+- exact-zero transactional failure output;
+- generated-result finiteness;
+- native float, double, and long-double operation;
+- public-header C++ compatibility; and
+- independent consumer linkage and runtime coverage.
+
+Normal tests, strict-warning GCC, strict-warning Clang, AddressSanitizer, and
+UndefinedBehaviorSanitizer gates MUST remain green.
+
+### 56.12 Deliberately deferred behavior
+
+EB3.2 does NOT define or implement:
+
+- total angle of attack or total incidence;
+- aerodynamic-roll or velocity-roll angle;
+- incoming-flow or wind-direction vectors;
+- wind-axis basis vectors;
+- aerodynamic coefficients;
+- coefficient lookup, interpolation, or extrapolation;
+- Mach-dependent coefficient models;
+- aerodynamic force or moment evaluation;
+- aerodynamic center or center of pressure;
+- Magnus force;
+- spin damping;
+- yaw of repose;
+- provider composition;
+- changes to B10 or B11;
+- rotating-reference-frame effects;
+- trajectory interpolation or SLERP;
+- collision behavior; or
+- Cubes of Honor adapter, rendering, networking, or gameplay logic.
+
+Those remain later independently reviewed milestones.
+
+## 57. Acceptance criteria for EB3.2
+
+EB3.2 is contract-ready for production implementation only when:
+
+- contract version 0.8.0 has been adversarially reviewed and changed from
+  `Draft` to `Accepted` before any EB3.2 production code is committed;
+- EB3.1 remains sealed at implementation commit
+  `7ec3da63a9f7f83ac329f131c25ef355ced2be1f`;
+- the EB2.1/EB3.1 projectile-relative-to-air sign convention remains unchanged;
+- BBTC +X-forward, +Y-right, +Z-down body axes remain unchanged;
+- EB3.2 consumes only the body-frame projectile-relative-air vector;
+- angle of attack is frozen as `atan2(w, u)`;
+- sideslip is mathematically frozen as `atan2(v, hypot(u, w))`;
+- implementation of sideslip MUST use the robust native-family scaled-ratio
+  procedure from section 56.3 or an algebraically equivalent strategy and MUST
+  NOT require an overflowing unscaled X-Z projection to be representable;
+- exact-zero relative-air direction is rejected as outside domain;
+- exact pure-lateral relative-air direction is rejected as outside domain
+  because angle of attack is undefined;
+- signed zero cannot change the physical angle convention;
+- an exact negative-X body X-Z projection canonicalizes to `alpha = +pi`;
+- non-axis-aligned backward directions retain native-family `atan2` branch
+  behavior even if rounding reaches the `-pi` endpoint;
+- backward relative flight otherwise remains supported;
+- extremely lateral but nondegenerate finite directions remain successful even
+  when native-family rounding produces `beta = +/-pi/2`;
+- the public header is frozen as
+  `include/bbtc/external_ballistics/aerodynamic_angles.h`;
+- the production source is frozen as
+  `src/external/aerodynamic_angles.c`;
+- the three result structures contain only angle of attack and sideslip, in
+  that declaration order;
+- the three public evaluator names, signatures, argument order, and
+  precision-qualified types are frozen;
+- the dedicated test source is frozen as
+  `tests/test_eb_aerodynamic_angles.c`;
+- the dedicated CTest name is frozen as `bbtc.eb_aerodynamic_angles`;
+- float, double, and long-double arithmetic remain native and independent;
+- robust native-family `hypot` is used rather than a naive squared norm;
+- robust scaled-ratio evaluation prevents false failure when the mathematical
+  unscaled X-Z projection exceeds the scalar-family finite range;
+- input magnitude normalization is not required;
+- failure output is transactional and exact-zero;
+- deterministic diagnostic precedence is frozen;
+- the native-family non-exact comparison policy remains
+  `256 * epsilon_family * max(1, abs(expected))`;
+- C, C++, and independent-consumer coverage is required;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required; and
+- total incidence, aerodynamic-roll angle, wind axes, coefficients,
+  force/moment models, provider composition, spin aerodynamics, SLERP, and
+  higher-fidelity behavior remain deferred.
