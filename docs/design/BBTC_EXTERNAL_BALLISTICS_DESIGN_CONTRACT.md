@@ -1,10 +1,10 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.9.0
+**Contract version:** 0.10.0
 
-**Project phase:** EB3.3
+**Project phase:** EB3.4
 
-**Applies to:** `rewrite/eb3_3_basic_aerodynamic_model_v1`
+**Applies to:** `rewrite/eb3_4_aerodynamic_force_moment_v1`
 
 **Status:** Accepted
 
@@ -9912,3 +9912,777 @@ EB3.3 is contract-ready for production implementation only when:
 - dimensional loads, Mach-dependent curves, tables, ballistic coefficients,
   spin aerodynamics, provider composition, and high-fidelity behavior remain
   deferred.
+
+## 60. EB3.4 aerodynamic force/moment evaluation contract
+
+EB3.4 converts an already evaluated general EB3.3 body-axis aerodynamic
+coefficient record into dimensional aerodynamic force and moment.
+
+This milestone performs dimensionalization and the body-to-reference force
+coordinate transformation only.
+
+It does NOT select an aerodynamic coefficient model, evaluate aerodynamic
+angles, sample the environment, derive dynamic pressure, compose a derivative
+provider, or integrate projectile state.
+
+
+### 60.1 Frozen input quantities
+
+Each EB3.4 evaluator consumes exactly:
+
+```text
+dynamic_pressure_pa
+reference_area_m2
+reference_diameter_m
+orientation_world_from_body
+aerodynamic_coefficients
+```
+
+where:
+
+```text
+dynamic_pressure_pa
+```
+
+is the already derived aerodynamic dynamic pressure `q`;
+
+```text
+reference_area_m2
+```
+
+is the B3 aerodynamic reference area `S_ref`;
+
+```text
+reference_diameter_m
+```
+
+is the B3 aerodynamic reference diameter `d_ref`;
+
+```text
+orientation_world_from_body
+```
+
+is the active BBTC body-to-reference orientation `q_WB`; and
+
+```text
+aerodynamic_coefficients
+```
+
+is the general six-component EB3.3 coefficient representation.
+
+EB3.4 deliberately receives the required reference geometry as explicit scalar
+arguments rather than receiving the entire B3 projectile-property record.
+
+It also receives dynamic pressure directly rather than the entire EB2.1
+relative-air record.
+
+This keeps EB3.4 a minimal dimensionalization and frame-transformation
+primitive. EB3.5 composition will supply these values from their respective
+upstream records.
+
+
+### 60.2 Frozen dimensional aerodynamic-load equations
+
+Let:
+
+```text
+q = dynamic_pressure_pa
+S = reference_area_m2
+d = reference_diameter_m
+```
+
+and let the EB3.3 coefficient record contain:
+
+```text
+C_X
+C_Y
+C_Z
+C_l
+C_m
+C_n
+```
+
+The body-frame aerodynamic force is:
+
+```text
+F_body_x = q * S * C_X
+F_body_y = q * S * C_Y
+F_body_z = q * S * C_Z
+```
+
+or equivalently:
+
+```text
+F_body = q * S * (C_X, C_Y, C_Z)
+```
+
+The body-frame aerodynamic moment about the projectile center of mass is:
+
+```text
+M_body_x = q * S * d * C_l
+M_body_y = q * S * d * C_m
+M_body_z = q * S * d * C_n
+```
+
+or equivalently:
+
+```text
+M_body = q * S * d * (C_l, C_m, C_n)
+```
+
+These are exactly the normalization semantics frozen by EB3.3.
+
+EB3.4 MUST NOT:
+
+- negate coefficients;
+- reinterpret coefficient signs as incoming-air conventions;
+- take coefficient absolute values;
+- infer drag/lift directions;
+- derive `S` from `d`;
+- derive `d` from `S`; or
+- introduce an additional empirical scale factor.
+
+The caller-provided coefficient signs pass directly into the dimensional
+body-axis loads.
+
+
+### 60.3 Force and moment frame semantics
+
+The B8 output contract remains unchanged.
+
+The aerodynamic moment is already expressed in canonical projectile body axes
+and therefore becomes:
+
+```text
+applied_moment_body_n_m = M_body
+```
+
+without coordinate rotation.
+
+The aerodynamic force must be expressed in the active BBTC reference frame.
+
+For the locally normalized active world/reference-from-body quaternion
+`q_WB`:
+
+```text
+F_reference = R(q_WB) * F_body
+```
+
+conceptually equivalent to:
+
+```text
+(0, F_reference)
+    = q_WB * (0, F_body) * conjugate(q_WB)
+```
+
+using Hamilton quaternion multiplication.
+
+EB3.4 therefore returns:
+
+```text
+applied_force_reference_n = F_reference
+applied_moment_body_n_m   = M_body
+```
+
+The moment is about the projectile center of mass.
+
+EB3.4 introduces no center-of-pressure offset and no additional moment
+generated from a force application point.
+
+
+### 60.4 Orientation semantics and local normalization
+
+`orientation_world_from_body` uses the already frozen BBTC quaternion
+conventions:
+
+- active;
+- right-handed;
+- Hamilton;
+- storage order `(x, y, z, w)`; and
+- world/reference-from-body.
+
+EB3.4 uses the same orientation acceptance criterion as B2 and EB3.1:
+
+```text
+abs(norm_squared - 1) <= 64 * FLT_EPSILON
+```
+
+for every precision family.
+
+The common float-sized acceptance floor remains intentional.
+
+A finite quaternion outside this tolerance is outside the mathematical domain.
+
+An accepted quaternion MUST be normalized into local storage before it is used
+to rotate aerodynamic force.
+
+Caller-owned orientation storage MUST NOT be modified.
+
+`q_WB` and `-q_WB` MUST produce the same physical force and moment result.
+
+
+### 60.5 Reference geometry and dynamic-pressure domain
+
+`dynamic_pressure_pa` MUST be finite and greater than or equal to zero.
+
+Both positive zero and negative zero are accepted as zero dynamic pressure and
+produce the same physical result.
+
+`reference_area_m2` MUST be finite and strictly positive.
+
+`reference_diameter_m` MUST be finite and strictly positive.
+
+Reference area and reference diameter remain explicitly independent B3
+quantities.
+
+EB3.4 MUST NOT assume:
+
+```text
+S_ref = pi * d_ref^2 / 4
+```
+
+or another geometric relationship.
+
+A dynamic pressure of zero represents zero aerodynamic loading regardless of
+the finite coefficient values.
+
+
+### 60.6 Aerodynamic coefficient validity
+
+Every scalar in the supplied general aerodynamic coefficient record MUST be
+finite.
+
+Any finite coefficient value is mathematically valid, including:
+
+- positive values;
+- negative values;
+- positive zero;
+- negative zero; and
+- very large finite magnitudes.
+
+EB3.4 imposes no passive-drag, stability, axisymmetry, or model-specific
+constraint on the general coefficient record.
+
+This allows the EB3.4 primitive to remain reusable by later aerodynamic models
+that are more general than the first EB3.3 basic model.
+
+
+### 60.7 Provisional public API boundary
+
+EB3.4 provisionally introduces:
+
+```text
+include/bbtc/external_ballistics/aerodynamic_force_moment.h
+src/external/aerodynamic_force_moment.c
+```
+
+The provisional native-float evaluator is:
+
+```c
+bbtc_status_e
+bbtc_eb_aerodynamic_force_moment_evaluate_float(
+    float dynamic_pressure_pa,
+    float reference_area_m2,
+    float reference_diameter_m,
+    const bbtc_eb_quat_float_t* orientation_world_from_body,
+    const bbtc_eb_aerodynamic_coefficients_float_t* aerodynamic_coefficients,
+    bbtc_eb_force_moment_float_t* out_force_moment
+);
+```
+
+with matching native `double` and `long double` families:
+
+```c
+bbtc_status_e
+bbtc_eb_aerodynamic_force_moment_evaluate_double(
+    double dynamic_pressure_pa,
+    double reference_area_m2,
+    double reference_diameter_m,
+    const bbtc_eb_quat_double_t* orientation_world_from_body,
+    const bbtc_eb_aerodynamic_coefficients_double_t* aerodynamic_coefficients,
+    bbtc_eb_force_moment_double_t* out_force_moment
+);
+
+bbtc_status_e
+bbtc_eb_aerodynamic_force_moment_evaluate_long_double(
+    long double dynamic_pressure_pa,
+    long double reference_area_m2,
+    long double reference_diameter_m,
+    const bbtc_eb_quat_long_double_t* orientation_world_from_body,
+    const bbtc_eb_aerodynamic_coefficients_long_double_t*
+        aerodynamic_coefficients,
+    bbtc_eb_force_moment_long_double_t* out_force_moment
+);
+```
+
+No new result record is introduced.
+
+The existing B8 force/moment record is the output boundary.
+
+No generic callback/provider abstraction is introduced by EB3.4.
+
+
+### 60.8 Evaluator validation and diagnostic precedence
+
+For each native precision family, evaluator processing provisionally uses this
+deterministic precedence:
+
+1. null output pointer ->
+   `BBTC_STATUS_INVALID_ARGUMENT`;
+2. null orientation pointer or null coefficient pointer ->
+   `BBTC_STATUS_INVALID_ARGUMENT`, with nonnull output zeroed;
+3. copy the complete orientation and coefficient records into local storage
+   before modifying caller output;
+4. clear caller output to the exact all-zero B8 record;
+5. any NaN among dynamic pressure, reference area, reference diameter,
+   orientation components, or coefficient components ->
+   `BBTC_STATUS_NAN_INPUT`;
+6. otherwise any positive or negative infinity among those same inputs ->
+   `BBTC_STATUS_NONFINITE_INPUT`;
+7. otherwise negative dynamic pressure ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+8. otherwise nonpositive reference area ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+9. otherwise nonpositive reference diameter ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+10. otherwise orientation outside the frozen unit-orientation tolerance ->
+    `BBTC_STATUS_OUTSIDE_DOMAIN`;
+11. otherwise `dynamic_pressure_pa == 0` ->
+    `BBTC_STATUS_SUCCESS`, with the complete B8 output remaining exact
+    all-positive-zero and with no orientation normalization, dimensionalization,
+    or force rotation performed;
+12. otherwise inability to locally normalize an accepted orientation or to
+    produce finite representable dimensional/rotated output from otherwise
+    valid finite input ->
+    `BBTC_STATUS_NUMERICAL_FAILURE`;
+13. otherwise ->
+    `BBTC_STATUS_SUCCESS`.
+
+NaN precedence is global across every numeric EB3.4 input.
+
+Every failure with nonnull output MUST leave the complete B8 destination at
+exact positive zero.
+
+No partially dimensionalized or partially rotated load may be committed to
+caller storage.
+
+
+### 60.9 Native precision requirements
+
+Each precision family MUST remain independent.
+
+The native-float path MUST use only `float` storage and float-family arithmetic.
+
+The native-double path MUST use only `double` storage and double-family
+arithmetic.
+
+The native-long-double path MUST use only `long double` storage and
+long-double-family arithmetic.
+
+No dimensionalization, orientation validation, normalization, force rotation,
+summation, multiplication, comparison, or generated-load validation may route
+through another scalar family.
+
+If exponent-decomposition or scaling functions are used to preserve
+representable products, the matching native family MUST be used, for example:
+
+```text
+frexpf / scalbnf
+frexp  / scalbn
+frexpl / scalbnl
+```
+
+or an equivalently native algorithm.
+
+
+### 60.10 Representability and robust product requirements
+
+EB3.4 multiplies as many as four finite factors in one physical component:
+
+```text
+q * S * d * C
+```
+
+A naive fixed left-to-right multiplication order may overflow or underflow an
+intermediate even when the final mathematical result is representable.
+
+EB3.4 MUST NOT report numerical failure solely because an avoidable
+intermediate product overflowed or underflowed when the final dimensional load
+component is representable in the native scalar family.
+
+For this section, a "final dimensional load component" means one of the
+body-frame components defined in section 60.2:
+
+```text
+F_body_x
+F_body_y
+F_body_z
+M_body_x
+M_body_y
+M_body_z
+```
+
+before the body-force coordinate transformation is applied.
+
+If one of those mathematical body-frame components is outside the finite
+representable range of the native scalar family, EB3.4 may fail with
+`BBTC_STATUS_NUMERICAL_FAILURE` even if some later reference-frame coordinates
+of the rotated force could individually be finite.
+
+The implementation MUST therefore use overflow/underflow-aware native
+multiplication for the force and moment component products.
+
+For EB3.4, an "avoidable" intermediate multiplication range failure means one
+that can be eliminated by reordering or decomposing the same finite factors
+using only the same native scalar family. The contract does not require
+higher-precision arithmetic, arbitrary-precision arithmetic, or exact
+real-number evaluation.
+
+A conforming implementation may, for example:
+
+1. short-circuit an exact-zero factor;
+2. decompose each nonzero finite factor into sign, native mantissa, and binary
+   exponent;
+3. multiply bounded mantissas;
+4. accumulate exponents without first materializing an overflowing common
+   product; and
+5. perform one final native-family rescaling.
+
+An equivalent native algorithm is permitted.
+
+The implementation MUST NOT require construction of one shared:
+
+```text
+q * S
+```
+
+or:
+
+```text
+q * S * d
+```
+
+value when doing so would overflow or underflow unnecessarily for a particular
+coefficient component.
+
+A coefficient that is exactly zero MUST permit the corresponding dimensional
+load component to evaluate to exact positive zero without first constructing an
+irrelevant overflowing common scale.
+
+If the final mathematical load component is outside the finite representable
+range of the native family, evaluation returns:
+
+```text
+BBTC_STATUS_NUMERICAL_FAILURE
+```
+
+with exact-zero caller output.
+
+Final finite subnormal results are valid.
+
+Unavoidable final underflow to zero is also a successful result and MUST NOT
+by itself be classified as numerical failure.
+
+
+### 60.11 Robust force rotation
+
+After body-frame force dimensionalization, EB3.4 rotates that force from body
+axes into active-reference axes.
+
+The rotation implementation MUST avoid avoidable intermediate overflow and
+MUST use cancellation-aware summation for each three-term reference-force
+component.
+
+This requirement remains native-family only. EB3.4 does not require a
+higher-precision accumulator, arbitrary-precision arithmetic, exact arithmetic,
+or correctly rounded results for every adversarial cancellation pattern.
+
+When a locally normalized orientation is used to construct rotated unit-basis
+components, the mathematical interval of every basis component is:
+
+```text
+[-1, +1]
+```
+
+For basis-roundoff handling, define the native-family tolerance:
+
+```text
+basis_tolerance = 64 * epsilon_family
+```
+
+where `epsilon_family` is respectively:
+
+```text
+FLT_EPSILON
+DBL_EPSILON
+LDBL_EPSILON
+```
+
+for the float, double, and long-double evaluators.
+
+A finite generated basis component in:
+
+```text
+[-1 - basis_tolerance, +1 + basis_tolerance]
+```
+
+may be clamped to the mathematical interval `[-1, +1]`.
+
+A generated basis component outside that tolerance is not ordinary basis
+roundoff and MUST produce `BBTC_STATUS_NUMERICAL_FAILURE`.
+
+One acceptable force-rotation strategy is therefore:
+
+1. locally normalize `q_WB`;
+2. rotate the body unit basis vectors into reference axes;
+3. verify every generated basis component is finite;
+4. apply the explicit basis-tolerance rule above;
+5. form each reference-force component from its three body-force contributions
+   without unnecessarily materializing overflowing intermediate terms;
+6. preferentially combine opposite-sign/cancelling contributions before the
+   remaining contribution; and
+7. reject an unavoidable generated nonfinite final reference-force component.
+
+An equivalent native-family algorithm is permitted.
+
+This is analogous to the robust basis-decomposition strategy already used by
+EB3.1, but in the body-to-reference direction.
+
+The implementation is not required to expose any basis vectors publicly.
+
+
+### 60.12 Exact-zero and signed-zero behavior
+
+After complete input validation succeeds:
+
+```text
+dynamic_pressure_pa == 0
+```
+
+MUST produce an exact all-positive-zero B8 aerodynamic load.
+
+This is an explicit post-validation fast path.
+
+After the orientation has passed its domain acceptance test and all other
+inputs have passed validation, zero dynamic pressure MUST return the exact-zero
+B8 result without locally normalizing the orientation, dimensionalizing
+coefficients, or constructing rotation intermediates, because no nonzero force
+is being rotated.
+
+This fast path occurs only after the complete NaN, infinity, scalar-domain, and
+orientation-domain validation sequence from section 60.8 has succeeded.
+
+Positive zero and negative zero dynamic pressure MUST follow this same path.
+
+Likewise, any successfully generated force or moment component whose value is
+mathematically or representationally zero MUST be canonicalized to positive
+zero before the result is committed.
+
+In particular, the basic EB3.3 model's exact:
+
+```text
+C_l = +0
+```
+
+must produce exact positive-zero body-X aerodynamic moment.
+
+Signed-zero caller inputs MUST NOT force negative-zero public load components.
+
+
+### 60.13 Successful evaluation procedure
+
+After all validation succeeds, EB3.4 provisionally MUST:
+
+```text
+1. if dynamic_pressure_pa == 0:
+       commit the exact all-positive-zero B8 result and return success;
+2. otherwise normalize the accepted world/reference-from-body orientation
+   locally;
+3. dimensionalize each body-force coefficient as q * S * C;
+4. dimensionalize each body-moment coefficient as q * S * d * C;
+5. verify every generated body-load component is finite;
+6. rotate the dimensional body-force vector into the active reference frame;
+7. verify every generated reference-force component is finite;
+8. canonicalize every exact-zero final force and moment component to +0;
+9. construct one complete local B8 force/moment result;
+10. commit the complete B8 result exactly once.
+```
+
+The caller-owned orientation and coefficient records MUST remain unchanged.
+
+
+### 60.14 Physical and mathematical invariants
+
+For every successful EB3.4 evaluation:
+
+- all six B8 load components are finite;
+- force is expressed in the active BBTC reference frame;
+- moment is expressed in canonical BBTC body axes;
+- moment is about the projectile center of mass;
+- identity orientation leaves the dimensional body-force components unchanged
+  when expressed in reference axes;
+- `q_WB` and `-q_WB` produce the same physical result;
+- force magnitude is invariant under the body-to-reference rotation, subject
+  only to native floating-point error;
+- moment is not rotated;
+- force coefficient signs are preserved through dimensionalization before
+  coordinate rotation;
+- moment coefficient signs are preserved through dimensionalization;
+- zero dynamic pressure produces exact-zero force and moment;
+- zero coefficients produce corresponding exact-zero load components;
+- reference area and diameter remain independent;
+- no gravity term is introduced;
+- no non-inertial reference-frame term is introduced;
+- no center-of-pressure moment is introduced;
+- no model-specific stability or drag assumption is introduced; and
+- caller-owned inputs are never modified.
+
+
+### 60.15 Required validation coverage
+
+The dedicated EB3.4 test source is provisionally:
+
+```text
+tests/test_eb_aerodynamic_force_moment.c
+```
+
+with provisional CTest name:
+
+```text
+bbtc.eb_aerodynamic_force_moment
+```
+
+Required coverage includes all three native scalar families and at least:
+
+- identity-orientation dimensionalization;
+- independently calculated force and moment values;
+- positive and negative force coefficients;
+- positive and negative moment coefficients;
+- zero coefficients;
+- zero dynamic pressure;
+- negative-zero dynamic pressure producing the same exact-zero result;
+- zero dynamic pressure with very large finite geometry and coefficient inputs,
+  proving that no irrelevant common product is constructed;
+- zero dynamic pressure not bypassing global NaN or infinity diagnostics;
+- zero dynamic pressure not bypassing reference-area or reference-diameter
+  domain validation;
+- zero dynamic pressure with an invalid non-unit orientation still producing
+  `BBTC_STATUS_OUTSIDE_DOMAIN`;
+- exact positive-zero output canonicalization;
+- independent variation of reference area;
+- independent variation of reference diameter;
+- proof that changing diameter changes moment but not force;
+- proof that changing area scales both force and moment;
+- exact or independently checked 90-degree body-to-reference rotations;
+- exact or independently checked 180-degree body-to-reference rotations;
+- a general non-axis-aligned orientation;
+- `q_WB` versus `-q_WB` equivalence;
+- accepted near-unit orientation local normalization;
+- invalid non-unit orientation rejection;
+- caller-input immutability;
+- negative dynamic-pressure rejection;
+- zero and negative reference-area rejection;
+- zero and negative reference-diameter rejection;
+- null output behavior;
+- null orientation behavior;
+- null coefficient behavior;
+- global NaN precedence over infinity across scalar, orientation, and
+  coefficient inputs;
+- infinity classification;
+- transactional exact-zero failure output;
+- large finite products whose representable final results require robust
+  multiplication;
+- generated force overflow -> numerical failure;
+- generated moment overflow -> numerical failure;
+- representable cancellation during force rotation;
+- generated rotation-basis values remaining within the explicit native-family
+  roundoff tolerance;
+- body-load representability being judged before force rotation;
+- unavoidable final underflow remaining successful;
+- native float, double, and long-double operation;
+- public-header C++ compatibility; and
+- independent consumer linkage and runtime coverage.
+
+Normal tests, strict-warning GCC, strict-warning Clang, AddressSanitizer, and
+UndefinedBehaviorSanitizer gates MUST remain green.
+
+
+### 60.16 Deliberately deferred behavior
+
+EB3.4 does NOT define or implement:
+
+- aerodynamic coefficient selection;
+- EB3.3 basic-model evaluation;
+- propagation of EB3.3 calibration-applicability metadata;
+- environment-provider sampling;
+- relative-air evaluation;
+- aerodynamic-angle evaluation;
+- projectile-property validation as a whole;
+- center-of-pressure location;
+- force application away from the center of mass;
+- additional torque from a force lever arm;
+- gravity;
+- rotating-reference-frame acceleration;
+- spin damping;
+- Magnus force;
+- yaw of repose;
+- gyroscopic stability;
+- derivative-provider composition;
+- numerical integration;
+- collision behavior; or
+- Cubes of Honor gameplay or engine policy.
+
+Those remain later independently reviewed milestones.
+
+
+## 61. Acceptance criteria for EB3.4
+
+EB3.4 is contract-ready for production implementation only when:
+
+- contract version 0.10.0 has been adversarially reviewed and changed from
+  `Draft` to `Accepted` before EB3.4 production code is committed;
+- EB3.3 remains sealed at implementation commit
+  `41d7edf7e5563f5ed02a6a7a4bbc75714e415669`;
+- EB3.4 consumes only the minimal dimensionalization/frame inputs frozen in
+  section 60.1;
+- force normalization remains exactly `q * S_ref`;
+- moment normalization remains exactly `q * S_ref * d_ref`;
+- reference area and reference diameter remain independent;
+- force coefficients are dimensionalized first in body axes;
+- dimensional aerodynamic force is rotated body-to-reference by the accepted
+  local world/reference-from-body orientation;
+- aerodynamic moment remains in body axes about the center of mass;
+- no center-of-pressure or force-lever-arm torque is introduced;
+- the B8 output representation is reused directly;
+- orientation acceptance remains consistent with B2 and EB3.1;
+- accepted orientations are locally normalized without caller mutation;
+- `q_WB` and `-q_WB` remain physically equivalent;
+- zero dynamic pressure produces exact all-positive-zero aerodynamic load;
+- the zero-dynamic-pressure fast path occurs only after complete numeric,
+  reference-geometry, and orientation-domain validation succeeds;
+- after that validation succeeds, zero dynamic pressure MUST return success
+  without orientation normalization, dimensionalization, or rotation;
+- positive-zero and negative-zero dynamic pressure follow the same fast path;
+- final exact-zero components are canonical positive zero;
+- "representable final dimensional component" refers to each body-frame force
+  or moment component before force rotation;
+- avoidable intermediate multiplication overflow/underflow does not reject a
+  representable final body-load component;
+- robust multiplication remains native-family only and does not require one
+  overflowing shared `q*S` or `q*S*d` scale;
+- force rotation uses cancellation-aware native-family arithmetic;
+- rotation-basis clamping is limited by the explicit
+  `64 * epsilon_family` tolerance;
+- unavoidable final nonfinite output is a numerical failure;
+- final subnormal output and unavoidable final underflow are not themselves
+  failures;
+- global NaN precedence remains deterministic;
+- failure output remains transactional exact-zero;
+- all precision families remain native and independent;
+- no coefficient-model callback/provider is introduced;
+- no derivative-provider composition is introduced;
+- C, C++, and independent-consumer coverage remains required;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required; and
+- EB3.5 remains responsible for composing upstream environment, relative-air,
+  orientation, coefficient-model, and rigid-body derivative stages.
