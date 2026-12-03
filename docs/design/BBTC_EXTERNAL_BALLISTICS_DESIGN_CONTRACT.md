@@ -1,14 +1,14 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.6.1
+**Contract version:** 0.7.0
 
-**Project phase:** EB2.4
+**Project phase:** EB3.1
 
-**Applies to:** `rewrite/eb2_4_drag_propagation_v1`
+**Applies to:** `rewrite/eb3_1_body_relative_air_v1`
 
 **Status:** Accepted
 
-**Date:** 2026-11-29
+**Date:** 2026-12-02
 
 ## 1. Purpose
 
@@ -7799,3 +7799,441 @@ EB2.4 is contract-ready for validation implementation when:
 - higher-fidelity aerodynamics, rotating-frame dynamics, adaptive integration,
   trajectory storage, Earth-specific behavior, collision, and Cubes of Honor
   integration remain deferred.
+
+## 54. EB3.1 body-frame relative-air transformation contract
+
+EB3.1 is the first attitude-dependent aerodynamic checkpoint. Its purpose is
+deliberately narrow: transform the already defined projectile-relative-air
+velocity from the active BBTC world/reference frame into the canonical
+projectile body frame using one valid projectile orientation.
+
+EB3.1 introduces no aerodynamic coefficient, force, moment, angle of attack,
+sideslip, wind-axis representation, center of pressure, provider composition,
+or numerical integration behavior.
+
+The transformation is purely kinematic.
+
+### 54.1 Relationship to sealed EB2.1 semantics
+
+EB2.1 defines projectile-relative-air velocity as:
+
+```text
+v_PA_W = v_PW - v_AW
+```
+
+where the stored vector points in the direction the projectile moves relative
+to the local atmospheric medium.
+
+EB3.1 MUST preserve that sign convention exactly. It MUST NOT reinterpret the
+input as air-relative-to-projectile velocity or incoming-flow velocity.
+
+EB3.1 consumes only that world/reference-frame vector. It does not require or
+consume EB2.1 Mach number, relative speed, dynamic pressure, environment state,
+or any aerodynamic coefficient.
+
+The corresponding body-frame quantity is:
+
+```text
+v_PA_B
+```
+
+with the same physical projectile-relative-to-air direction expressed in the
+canonical BBTC projectile body axes:
+
+```text
++X = forward / nose
++Y = body-right
++Z = body-down
+```
+
+### 54.2 Orientation convention and transformation
+
+BBTC orientation remains the previously frozen active, right-handed Hamilton
+world/reference-from-body quaternion:
+
+```text
+q_WB
+```
+
+For a valid unit orientation, body-to-world active rotation is:
+
+```text
+v_W = q_WB * (0, v_B) * conjugate(q_WB)
+```
+
+Therefore the inverse world-to-body rotation used by EB3.1 is represented by:
+
+```text
+q_BW = conjugate(q_WB)
+```
+
+after local normalization as defined below.
+
+The EB3.1 transformation is:
+
+```text
+v_PA_B = rotate(q_BW, v_PA_W)
+```
+
+where `rotate(q, v)` is the existing native-family private BBTC active
+quaternion-vector rotation operation.
+
+EB3.1 MUST use the existing private precision-qualified quaternion operations.
+It MUST NOT introduce public general-purpose quaternion multiplication,
+conjugation, normalization, or vector-rotation functions merely to implement
+this checkpoint.
+
+### 54.3 Orientation validity and local normalization
+
+EB3.1 accepts an orientation only when it satisfies the same physical
+orientation acceptance policy already frozen for B2 rigid-body state
+validation.
+
+All four quaternion components must be finite, and:
+
+```text
+abs(norm_squared - 1) <= 64 * FLT_EPSILON
+```
+
+applies to all three scalar families exactly as in the existing B2 contract.
+
+EB3.1 MUST NOT treat arbitrary finite nonzero quaternions as valid merely
+because they can mathematically be normalized.
+
+After the caller-supplied orientation passes the accepted near-unit criterion,
+EB3.1 MUST normalize a local copy using the existing matching native-family
+private quaternion normalizer before performing the inverse rotation.
+
+This normalization is numerical preparation for the rotation and is not repair
+of invalid caller input.
+
+The caller-owned orientation MUST NOT be modified.
+
+### 54.4 Public API boundary
+
+EB3.1 introduces the public header:
+
+```text
+include/bbtc/external_ballistics/body_relative_air.h
+```
+
+and production implementation:
+
+```text
+src/external/body_relative_air.c
+```
+
+The external-ballistics umbrella header MUST expose the new public header after
+the implementation checkpoint is accepted.
+
+The public evaluator family is:
+
+```c
+bbtc_status_e
+bbtc_eb_body_relative_air_evaluate_float(
+    const bbtc_eb_quat_float_t* orientation_world_from_body,
+    const bbtc_eb_vec3_float_t*
+        projectile_relative_to_air_velocity_world_m_per_s,
+    bbtc_eb_vec3_float_t*
+        out_projectile_relative_to_air_velocity_body_m_per_s
+);
+
+bbtc_status_e
+bbtc_eb_body_relative_air_evaluate_double(
+    const bbtc_eb_quat_double_t* orientation_world_from_body,
+    const bbtc_eb_vec3_double_t*
+        projectile_relative_to_air_velocity_world_m_per_s,
+    bbtc_eb_vec3_double_t*
+        out_projectile_relative_to_air_velocity_body_m_per_s
+);
+
+bbtc_status_e
+bbtc_eb_body_relative_air_evaluate_long_double(
+    const bbtc_eb_quat_long_double_t* orientation_world_from_body,
+    const bbtc_eb_vec3_long_double_t*
+        projectile_relative_to_air_velocity_world_m_per_s,
+    bbtc_eb_vec3_long_double_t*
+        out_projectile_relative_to_air_velocity_body_m_per_s
+);
+```
+
+These names, signatures, argument order, precision-family types, and frame
+semantics are frozen by the accepted EB3.1 contract.
+
+EB3.1 intentionally introduces no new public result structure. The existing
+precision-qualified three-dimensional vector type is sufficient because the
+function and parameter names freeze the physical frame and sign semantics.
+
+Exact in-place aliasing is supported when
+`out_projectile_relative_to_air_velocity_body_m_per_s` points to the same
+vector object as `projectile_relative_to_air_velocity_world_m_per_s`. The
+evaluator MUST preserve the complete input vector in local storage before
+clearing or committing caller output.
+
+Other partially overlapping or type-punned input/output storage is outside the
+EB3.1 contract.
+
+### 54.5 Precision-family requirements
+
+The float evaluator MUST perform its arithmetic natively in `float`.
+
+The double evaluator MUST perform its arithmetic natively in `double`.
+
+The long-double evaluator MUST perform its arithmetic natively in
+`long double`.
+
+No family may route quaternion normalization, conjugation, rotation, vector
+storage, validation, or intermediate arithmetic through another scalar family.
+
+Existing private `src/external/math_internal.h` quaternion normalization,
+conjugation, and vector-rotation operations MUST be reused rather than
+duplicated. EB3.1 MAY perform additional native-family scaling around those
+operations when required to avoid unnecessary intermediate overflow or
+underflow.
+
+### 54.6 Zero-relative-air behavior
+
+The exact zero world/reference-frame relative-air vector is valid.
+
+For any valid orientation:
+
+```text
+v_PA_W = (0, 0, 0)
+```
+
+MUST produce successful exact-zero body-frame relative-air output:
+
+```text
+v_PA_B = (0, 0, 0)
+```
+
+EB3.1 MUST NOT invent a direction for zero relative speed.
+
+Angle-of-attack, sideslip, wind-axis, or other directional degeneracy policy is
+not part of EB3.1.
+
+### 54.7 Validation and diagnostic precedence
+
+For each precision family, processing and failure precedence is:
+
+1. null output pointer -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. null orientation or relative-air-vector input pointer ->
+   `BBTC_STATUS_INVALID_ARGUMENT`, with a nonnull output cleared to the exact
+   all-zero vector;
+3. once all three pointers are nonnull, copy the complete four-component
+   orientation and three-component relative-air vector into local storage
+   before modifying caller output;
+4. clear caller output to the exact all-zero vector;
+5. any NaN among all four local orientation components and all three local
+   vector components -> `BBTC_STATUS_NAN_INPUT`;
+6. otherwise any positive or negative infinity among those seven local
+   components -> `BBTC_STATUS_NONFINITE_INPUT`;
+7. otherwise an orientation outside the accepted B2 near-unit domain ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+8. otherwise failure of required generated quaternion/vector arithmetic to
+   produce a finite representable result -> `BBTC_STATUS_NUMERICAL_FAILURE`;
+9. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+The complete seven-scalar local input set MUST be scanned for NaN before any
+infinity result is returned.
+
+Copying the complete inputs before clearing caller output is mandatory so exact
+in-place vector aliasing has the same physical result as non-aliased use.
+
+Every failure for which the output pointer is nonnull MUST leave the output as
+the exact all-zero vector.
+
+### 54.8 Generated arithmetic behavior
+
+After successful input validation, EB3.1 MUST:
+
+```text
+1. normalize a local copy of q_WB;
+2. conjugate that local unit quaternion to form q_BW;
+3. actively rotate v_PA_W by q_BW;
+4. verify that all three output components are finite;
+5. commit the complete body-frame result only after every operation succeeds.
+```
+
+If the existing private quaternion normalizer returns any status other than
+`BBTC_STATUS_SUCCESS` after the caller orientation has already passed the
+frozen EB3.1 near-unit-domain test, EB3.1 MUST return
+`BBTC_STATUS_NUMERICAL_FAILURE`.
+
+Generated NaN or infinity from otherwise valid finite inputs maps to
+`BBTC_STATUS_NUMERICAL_FAILURE`.
+
+EB3.1 MUST NOT return `BBTC_STATUS_NUMERICAL_FAILURE` solely because an
+avoidable intermediate in quaternion-vector rotation overflowed or underflowed
+when every component of the mathematically rotated vector is representable in
+the active scalar family.
+
+The implementation MUST use native-family scaling or an algebraically
+equivalent robust strategy around the existing private rotation operation when
+necessary. One acceptable strategy is to scale a nonzero finite input vector by
+its maximum absolute component, rotate the bounded vector, and rescale the
+completed result only after rotation.
+
+Unavoidable overflow of a mathematically nonrepresentable final body-frame
+component remains `BBTC_STATUS_NUMERICAL_FAILURE`.
+
+No partially computed result may be committed to caller storage.
+
+### 54.9 Physical invariants
+
+For every successful EB3.1 evaluation:
+
+- the operation changes coordinates, not the physical vector;
+- relative-air speed is therefore invariant under the rotation, subject only to
+  native-family floating-point rounding;
+- identity orientation preserves the input vector;
+- `q` and `-q` produce physically identical body-frame output;
+- the transformation introduces no aerodynamic force or moment; and
+- the input orientation and vector are never modified.
+
+### 54.10 Required validation coverage
+
+The dedicated EB3.1 test source is:
+
+```text
+tests/test_eb_body_relative_air.c
+```
+
+with CTest name:
+
+```text
+bbtc.eb_body_relative_air
+```
+
+Both names are frozen by the accepted EB3.1 contract.
+
+The implementation checkpoint MUST test all three native scalar families.
+
+For non-exact expected scalar or vector-component comparisons, define the
+native-family comparison policy as:
+
+```text
+abs(actual - expected)
+    <= 256 * epsilon_family * max(1, abs(expected))
+```
+
+where `epsilon_family` is exactly `FLT_EPSILON`, `DBL_EPSILON`, or
+`LDBL_EPSILON` for the active family.
+
+For the rotation-invariant magnitude check, use:
+
+```text
+abs(norm_output - norm_input)
+    <= 256 * epsilon_family * max(1, norm_input)
+```
+
+These tolerances apply only where floating-point comparison is required. Cases
+whose contract requires exact zero or exact identity behavior MUST still test
+those exact requirements directly and MUST NOT substitute the tolerance policy.
+
+Required coverage includes at least:
+
+- identity orientation;
+- representative positive and negative 90-degree rotations about canonical
+  body axes with independently calculated expected vectors;
+- a non-axis-aligned mixed-sign vector;
+- `q` and `-q` orientation equivalence;
+- exact-zero relative-air input;
+- preservation of vector magnitude under the frozen native-family comparison
+  policy;
+- exact in-place aliasing of the relative-air input vector and output vector;
+- an accepted near-unit orientation demonstrating local normalization without
+  caller mutation;
+- rejection of an all-zero quaternion;
+- rejection of a finite quaternion outside the accepted B2 near-unit
+  tolerance;
+- a high-magnitude 180-degree rotation case whose correct final components are
+  representable but whose unscaled optimized rotation arithmetic would suffer
+  avoidable intermediate overflow;
+- NaN precedence over infinity across the complete input set;
+- null-pointer behavior;
+- exact-zero failure output;
+- generated-result finiteness;
+- public-header C++ compatibility; and
+- the independent consumer fixture.
+
+Normal tests, strict-warning GCC, strict-warning Clang, AddressSanitizer, and
+UndefinedBehaviorSanitizer gates MUST remain green.
+
+### 54.11 Deliberately deferred behavior
+
+EB3.1 does NOT define or implement:
+
+- angle of attack;
+- sideslip;
+- total angle of attack or yaw-of-attack conventions;
+- incoming-flow or wind-direction vectors;
+- wind axes;
+- lift or side-force directions;
+- aerodynamic coefficients;
+- coefficient lookup, interpolation, or extrapolation;
+- Mach-dependent coefficients;
+- aerodynamic force or moment evaluation;
+- aerodynamic-center or center-of-pressure location;
+- Magnus force;
+- spin damping;
+- yaw of repose;
+- provider composition;
+- changes to B10 or B11;
+- rotating-reference-frame effects;
+- trajectory interpolation or SLERP;
+- collision behavior; or
+- Cubes of Honor adapter, rendering, networking, or gameplay logic.
+
+Those remain later independently reviewed milestones.
+
+## 55. Acceptance criteria for EB3.1
+
+EB3.1 is contract-ready for production implementation only when:
+
+- contract version 0.7.0 has been adversarially reviewed and changed from
+  `Draft` to `Accepted` before EB3.1 production code is committed;
+- EB2.4 remains sealed at implementation commit
+  `338d6df3eb05705d99f9a06da15d7759fe9f3572`;
+- EB3.1 remains a pure body-frame relative-air coordinate transformation;
+- the public header is frozen as
+  `include/bbtc/external_ballistics/body_relative_air.h`;
+- the production source is frozen as
+  `src/external/body_relative_air.c`;
+- the three public evaluator names, signatures, argument order, and
+  precision-qualified types are frozen;
+- the dedicated test source is frozen as
+  `tests/test_eb_body_relative_air.c`;
+- the dedicated CTest name is frozen as `bbtc.eb_body_relative_air`;
+- the sealed EB2.1 projectile-relative-to-air sign convention remains
+  unchanged;
+- the BBTC +X-forward, +Y-right, +Z-down body axes remain unchanged;
+- world/reference-from-body active Hamilton orientation semantics remain
+  unchanged;
+- the accepted B2 near-unit orientation criterion is reused rather than
+  replaced;
+- only a caller orientation that already satisfies that criterion may be
+  locally normalized for rotation;
+- caller-owned inputs are never modified;
+- exact output/input-vector aliasing is explicitly supported through local
+  input preservation;
+- world-to-body rotation uses the conjugate of the locally normalized
+  world-from-body orientation;
+- existing private quaternion normalization, conjugation, and vector rotation
+  are reused;
+- avoidable intermediate overflow or underflow in rotation cannot cause false
+  numerical failure when the mathematical final vector is representable;
+- no public general-purpose quaternion-math API is introduced solely for
+  EB3.1;
+- float, double, and long-double arithmetic remain native and independent;
+- exact-zero relative-air input remains valid without an invented direction;
+- failure output is transactional and exact-zero;
+- deterministic diagnostic precedence is frozen;
+- the native-family non-exact comparison policy is frozen at
+  `256 * epsilon_family * max(1, abs(expected))`, with the corresponding
+  magnitude form using `norm_input`;
+- dedicated C, C++, and independent-consumer coverage is frozen;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required; and
+- aerodynamic angles, coefficients, force/moment models, provider composition,
+  spin aerodynamics, SLERP, and higher-fidelity behavior remain deferred.
