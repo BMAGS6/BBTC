@@ -5,15 +5,16 @@
  * This header intentionally exposes only external-ballistics facilities that
  * have reached a reviewed public contract: the EB0 mathematical/state/provider
  * foundation, EB1 inertial-vacuum propagation, EB2.1 projectile-relative-air
- * derived-flow evaluation, EB2.2 constant-coefficient drag force, and EB2.3
- * inertial constant-drag derivative-provider composition. Attitude
- * aerodynamics and non-inertial acceleration remain later
- * checkpoints.
+ * derived-flow evaluation, EB2.2 constant-coefficient drag force, EB2.3
+ * inertial constant-drag derivative-provider composition, and EB3.1 body-frame
+ * relative-air kinematics. Aerodynamic angles, attitude-dependent aerodynamic
+ * force/moment models, and non-inertial acceleration remain later checkpoints.
  */
 
 #ifndef BBTC_EXTERNAL_BALLISTICS_H
 #define BBTC_EXTERNAL_BALLISTICS_H
 
+#include <bbtc/external_ballistics/body_relative_air.h>
 #include <bbtc/external_ballistics/constant_drag.h>
 #include <bbtc/external_ballistics/environment.h>
 #include <bbtc/external_ballistics/environment_provider.h>

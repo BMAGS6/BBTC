@@ -229,6 +229,51 @@ check_external_ballistics_relative_air_contract(void)
 
 
 /**
+ * @brief Verifies EB3.1 body-frame relative-air transformation downstream.
+ *
+ * @details
+ * A binary-exact 180-degree rotation about body +X proves that
+ * `<bbtc/bbtc.h>` exposes the EB3.1 evaluator, that the static-library symbol
+ * links for an independent consumer, and that world/reference-to-body
+ * transformation semantics are usable without any private BBTC header.
+ *
+ * @return `EXIT_SUCCESS` when the exact expected body-frame vector is
+ *         produced; otherwise `EXIT_FAILURE`.
+ */
+static int
+check_external_ballistics_body_relative_air_contract(void)
+{
+    const bbtc_eb_quat_double_t orientation_world_from_body =
+    {
+        .x = 1.0,
+        .y = 0.0,
+        .z = 0.0,
+        .w = 0.0
+    };
+
+    const bbtc_eb_vec3_double_t relative_air_world =
+    {
+        .x = 1.0,
+        .y = 2.0,
+        .z = 3.0
+    };
+
+    bbtc_eb_vec3_double_t relative_air_body = {0};
+
+    return bbtc_eb_body_relative_air_evaluate_double(
+               &orientation_world_from_body,
+               &relative_air_world,
+               &relative_air_body
+           ) == BBTC_STATUS_SUCCESS
+            && relative_air_body.x == 1.0
+            && relative_air_body.y == -2.0
+            && relative_air_body.z == -3.0
+        ? EXIT_SUCCESS
+        : EXIT_FAILURE;
+}
+
+
+/**
  * @brief Verifies EB2.2 constant drag through the independent consumer.
  *
  * Binary-exact values verify umbrella-header visibility, static-library
@@ -1704,6 +1749,9 @@ int main(void)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_relative_air_contract() != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+
+    if (check_external_ballistics_body_relative_air_contract() != EXIT_SUCCESS)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_constant_drag_contract() != EXIT_SUCCESS)

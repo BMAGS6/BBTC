@@ -315,6 +315,49 @@ static_assert(
 );
 
 
+using bbtc_test_body_relative_air_float_fn = bbtc_status_e (*)(
+    const bbtc_eb_quat_float_t*,
+    const bbtc_eb_vec3_float_t*,
+    bbtc_eb_vec3_float_t*
+);
+
+using bbtc_test_body_relative_air_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_quat_double_t*,
+    const bbtc_eb_vec3_double_t*,
+    bbtc_eb_vec3_double_t*
+);
+
+using bbtc_test_body_relative_air_long_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_quat_long_double_t*,
+    const bbtc_eb_vec3_long_double_t*,
+    bbtc_eb_vec3_long_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_body_relative_air_evaluate_float),
+        bbtc_test_body_relative_air_float_fn
+    >::value,
+    "float EB3.1 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_body_relative_air_evaluate_double),
+        bbtc_test_body_relative_air_double_fn
+    >::value,
+    "double EB3.1 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_body_relative_air_evaluate_long_double),
+        bbtc_test_body_relative_air_long_double_fn
+    >::value,
+    "long-double EB3.1 evaluator must use the frozen native signature"
+);
+
+
 #define BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(TYPE, SCALAR_TYPE)           \
     static_assert(                                                        \
         std::is_same<                                                     \
