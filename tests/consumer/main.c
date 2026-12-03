@@ -316,6 +316,59 @@ check_external_ballistics_aerodynamic_angles_contract(void)
 
 
 /**
+ * @brief Verifies EB3.3 basic aerodynamic coefficients downstream.
+ *
+ * @details
+ * This deliberately simple exact-forward case verifies that the installed
+ * public umbrella exposes the EB3.3 configuration/result records, validator,
+ * evaluator, applicability metadata, and static-library symbols to a completely
+ * independent CMake consumer.
+ *
+ * Detailed finite-angle numerical behavior belongs to the dedicated EB3.3
+ * test. The consumer fixture checks the public integration boundary.
+ *
+ * @return `EXIT_SUCCESS` when the exact forward coefficient result and metadata
+ *         are visible and correct; otherwise `EXIT_FAILURE`.
+ */
+static int
+check_external_ballistics_basic_aerodynamic_model_contract(void)
+{
+    const bbtc_eb_basic_aerodynamic_model_double_t model =
+    {
+        .zero_incidence_axial_force_coefficient = -0.25,
+        .backward_minus_forward_axial_force_coefficient = -0.75,
+        .transverse_force_slope_per_rad = 2.0,
+        .transverse_moment_slope_per_rad = -0.5,
+        .minimum_calibrated_mach = 0.5,
+        .maximum_calibrated_mach = 3.0,
+        .maximum_calibrated_incidence_rad = 1.0
+    };
+
+    const bbtc_eb_aerodynamic_angles_double_t angles = {0};
+    bbtc_eb_basic_aerodynamic_result_double_t result = {0};
+
+    return bbtc_eb_basic_aerodynamic_model_validate_double(&model)
+                == BBTC_STATUS_SUCCESS
+            && bbtc_eb_basic_aerodynamic_model_evaluate_double(
+                1.0,
+                &angles,
+                &model,
+                &result
+            ) == BBTC_STATUS_SUCCESS
+            && result.coefficients.force_x_coefficient == -0.25
+            && result.coefficients.force_y_coefficient == 0.0
+            && result.coefficients.force_z_coefficient == 0.0
+            && result.coefficients.roll_moment_coefficient == 0.0
+            && result.coefficients.pitch_moment_coefficient == 0.0
+            && result.coefficients.yaw_moment_coefficient == 0.0
+            && result.applicability_flags
+                == BBTC_APPLICABILITY_NONE_REPORTED
+        ? EXIT_SUCCESS
+        : EXIT_FAILURE;
+}
+
+
+/**
  * @brief Verifies EB2.2 constant drag through the independent consumer.
  *
  * Binary-exact values verify umbrella-header visibility, static-library
@@ -1798,6 +1851,12 @@ int main(void)
 
     if (check_external_ballistics_aerodynamic_angles_contract() != EXIT_SUCCESS)
         return EXIT_FAILURE;
+
+    if (check_external_ballistics_basic_aerodynamic_model_contract()
+        != EXIT_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
 
     if (check_external_ballistics_constant_drag_contract() != EXIT_SUCCESS)
         return EXIT_FAILURE;

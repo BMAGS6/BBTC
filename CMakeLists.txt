@@ -30,6 +30,8 @@ add_library(
     include/bbtc/diagnostics.h
     include/bbtc/external_ballistics.h
     include/bbtc/external_ballistics/aerodynamic_angles.h
+    include/bbtc/external_ballistics/aerodynamic_coefficients.h
+    include/bbtc/external_ballistics/basic_aerodynamic_model.h
     include/bbtc/external_ballistics/body_relative_air.h
     include/bbtc/external_ballistics/constant_drag.h
     include/bbtc/external_ballistics/environment.h
@@ -69,6 +71,7 @@ add_library(
     include/bbtc/status.h
     src/diagnostics.c
     src/external/aerodynamic_angles.c
+    src/external/basic_aerodynamic_model.c
     src/external/body_relative_air.c
     src/external/constant_drag.c
     src/external/environment.c

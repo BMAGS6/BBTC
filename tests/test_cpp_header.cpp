@@ -438,6 +438,395 @@ static_assert(
 );
 
 
+
+#define BBTC_TEST_ASSERT_AERODYNAMIC_COEFFICIENT_TYPES(TYPE, SCALAR_TYPE) \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.force_x_coefficient),                         \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 C_X must use its native scalar family"                     \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.yaw_moment_coefficient),                      \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 C_n must use its native scalar family"                     \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, force_x_coefficient) == 0,                         \
+        "EB3.3 C_X must remain the first coefficient field"               \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, force_y_coefficient)                               \
+            > offsetof(TYPE, force_x_coefficient),                        \
+        "EB3.3 C_Y must follow C_X"                                       \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, force_z_coefficient)                               \
+            > offsetof(TYPE, force_y_coefficient),                        \
+        "EB3.3 C_Z must follow C_Y"                                       \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, roll_moment_coefficient)                           \
+            > offsetof(TYPE, force_z_coefficient),                        \
+        "EB3.3 C_l must follow the three force coefficients"              \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, pitch_moment_coefficient)                          \
+            > offsetof(TYPE, roll_moment_coefficient),                    \
+        "EB3.3 C_m must follow C_l"                                       \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, yaw_moment_coefficient)                            \
+            > offsetof(TYPE, pitch_moment_coefficient),                   \
+        "EB3.3 C_n must follow C_m"                                       \
+    )
+
+BBTC_TEST_ASSERT_AERODYNAMIC_COEFFICIENT_TYPES(
+    bbtc_eb_aerodynamic_coefficients_float_t,
+    float
+);
+BBTC_TEST_ASSERT_AERODYNAMIC_COEFFICIENT_TYPES(
+    bbtc_eb_aerodynamic_coefficients_double_t,
+    double
+);
+BBTC_TEST_ASSERT_AERODYNAMIC_COEFFICIENT_TYPES(
+    bbtc_eb_aerodynamic_coefficients_long_double_t,
+    long double
+);
+
+#undef BBTC_TEST_ASSERT_AERODYNAMIC_COEFFICIENT_TYPES
+
+
+#define BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_TYPES(TYPE, SCALAR_TYPE) \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.zero_incidence_axial_force_coefficient),      \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 C_X0 model field must use its native scalar family"        \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.maximum_calibrated_incidence_rad),            \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 calibration incidence must use its native scalar family"   \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, zero_incidence_axial_force_coefficient) == 0,      \
+        "EB3.3 basic model field order must remain frozen"                \
+    )
+
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_TYPES(
+    bbtc_eb_basic_aerodynamic_model_float_t,
+    float
+);
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_TYPES(
+    bbtc_eb_basic_aerodynamic_model_double_t,
+    double
+);
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_TYPES(
+    bbtc_eb_basic_aerodynamic_model_long_double_t,
+    long double
+);
+
+#undef BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_TYPES
+
+
+using bbtc_test_basic_aerodynamic_validate_float_fn = bbtc_status_e (*)(
+    const bbtc_eb_basic_aerodynamic_model_float_t*
+);
+
+using bbtc_test_basic_aerodynamic_validate_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_basic_aerodynamic_model_double_t*
+);
+
+using bbtc_test_basic_aerodynamic_validate_long_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_basic_aerodynamic_model_long_double_t*
+);
+
+using bbtc_test_basic_aerodynamic_evaluate_float_fn = bbtc_status_e (*)(
+    float,
+    const bbtc_eb_aerodynamic_angles_float_t*,
+    const bbtc_eb_basic_aerodynamic_model_float_t*,
+    bbtc_eb_basic_aerodynamic_result_float_t*
+);
+
+using bbtc_test_basic_aerodynamic_evaluate_double_fn = bbtc_status_e (*)(
+    double,
+    const bbtc_eb_aerodynamic_angles_double_t*,
+    const bbtc_eb_basic_aerodynamic_model_double_t*,
+    bbtc_eb_basic_aerodynamic_result_double_t*
+);
+
+using bbtc_test_basic_aerodynamic_evaluate_long_double_fn = bbtc_status_e (*)(
+    long double,
+    const bbtc_eb_aerodynamic_angles_long_double_t*,
+    const bbtc_eb_basic_aerodynamic_model_long_double_t*,
+    bbtc_eb_basic_aerodynamic_result_long_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_basic_aerodynamic_model_validate_float),
+        bbtc_test_basic_aerodynamic_validate_float_fn
+    >::value,
+    "float EB3.3 validator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_basic_aerodynamic_model_validate_double),
+        bbtc_test_basic_aerodynamic_validate_double_fn
+    >::value,
+    "double EB3.3 validator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_basic_aerodynamic_model_validate_long_double),
+        bbtc_test_basic_aerodynamic_validate_long_double_fn
+    >::value,
+    "long-double EB3.3 validator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_basic_aerodynamic_model_evaluate_float),
+        bbtc_test_basic_aerodynamic_evaluate_float_fn
+    >::value,
+    "float EB3.3 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_basic_aerodynamic_model_evaluate_double),
+        bbtc_test_basic_aerodynamic_evaluate_double_fn
+    >::value,
+    "double EB3.3 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_basic_aerodynamic_model_evaluate_long_double),
+        bbtc_test_basic_aerodynamic_evaluate_long_double_fn
+    >::value,
+    "long-double EB3.3 evaluator must use the frozen native signature"
+);
+
+
+
+
+#define BBTC_TEST_ASSERT_ALL_AERODYNAMIC_COEFFICIENT_SCALARS(             \
+    TYPE, SCALAR_TYPE                                                     \
+)                                                                         \
+    static_assert(                                                        \
+        std::is_same<decltype(TYPE{}.force_x_coefficient),                \
+                     SCALAR_TYPE>::value,                                 \
+        "EB3.3 C_X scalar family must remain native"                      \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<decltype(TYPE{}.force_y_coefficient),                \
+                     SCALAR_TYPE>::value,                                 \
+        "EB3.3 C_Y scalar family must remain native"                      \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<decltype(TYPE{}.force_z_coefficient),                \
+                     SCALAR_TYPE>::value,                                 \
+        "EB3.3 C_Z scalar family must remain native"                      \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<decltype(TYPE{}.roll_moment_coefficient),            \
+                     SCALAR_TYPE>::value,                                 \
+        "EB3.3 C_l scalar family must remain native"                      \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<decltype(TYPE{}.pitch_moment_coefficient),           \
+                     SCALAR_TYPE>::value,                                 \
+        "EB3.3 C_m scalar family must remain native"                      \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<decltype(TYPE{}.yaw_moment_coefficient),             \
+                     SCALAR_TYPE>::value,                                 \
+        "EB3.3 C_n scalar family must remain native"                      \
+    )
+
+BBTC_TEST_ASSERT_ALL_AERODYNAMIC_COEFFICIENT_SCALARS(
+    bbtc_eb_aerodynamic_coefficients_float_t,
+    float
+);
+BBTC_TEST_ASSERT_ALL_AERODYNAMIC_COEFFICIENT_SCALARS(
+    bbtc_eb_aerodynamic_coefficients_double_t,
+    double
+);
+BBTC_TEST_ASSERT_ALL_AERODYNAMIC_COEFFICIENT_SCALARS(
+    bbtc_eb_aerodynamic_coefficients_long_double_t,
+    long double
+);
+
+#undef BBTC_TEST_ASSERT_ALL_AERODYNAMIC_COEFFICIENT_SCALARS
+
+
+#define BBTC_TEST_ASSERT_ALL_BASIC_MODEL_SCALARS(TYPE, SCALAR_TYPE)       \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.zero_incidence_axial_force_coefficient),      \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 C_X0 scalar family must remain native"                     \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.backward_minus_forward_axial_force_coefficient),\
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 axial-difference scalar family must remain native"         \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.transverse_force_slope_per_rad),              \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 transverse-force scalar family must remain native"         \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.transverse_moment_slope_per_rad),             \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 transverse-moment scalar family must remain native"        \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.minimum_calibrated_mach),                     \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 minimum-Mach scalar family must remain native"             \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.maximum_calibrated_mach),                     \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 maximum-Mach scalar family must remain native"             \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.maximum_calibrated_incidence_rad),            \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.3 incidence-limit scalar family must remain native"          \
+    )
+
+BBTC_TEST_ASSERT_ALL_BASIC_MODEL_SCALARS(
+    bbtc_eb_basic_aerodynamic_model_float_t,
+    float
+);
+BBTC_TEST_ASSERT_ALL_BASIC_MODEL_SCALARS(
+    bbtc_eb_basic_aerodynamic_model_double_t,
+    double
+);
+BBTC_TEST_ASSERT_ALL_BASIC_MODEL_SCALARS(
+    bbtc_eb_basic_aerodynamic_model_long_double_t,
+    long double
+);
+
+#undef BBTC_TEST_ASSERT_ALL_BASIC_MODEL_SCALARS
+
+
+#define BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_RESULT(                        \
+    RESULT_TYPE, COEFFICIENT_TYPE                                         \
+)                                                                         \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(RESULT_TYPE{}.coefficients),                         \
+            COEFFICIENT_TYPE                                              \
+        >::value,                                                         \
+        "EB3.3 result must contain the matching coefficient family"       \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(RESULT_TYPE{}.applicability_flags),                  \
+            bbtc_applicability_flags_t                                    \
+        >::value,                                                         \
+        "EB3.3 result applicability metadata must use the public mask"    \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(RESULT_TYPE, coefficients) == 0,                         \
+        "EB3.3 coefficients must remain the first result field"           \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(RESULT_TYPE, applicability_flags)                        \
+            > offsetof(RESULT_TYPE, coefficients),                        \
+        "EB3.3 applicability metadata must follow coefficients"           \
+    )
+
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_RESULT(
+    bbtc_eb_basic_aerodynamic_result_float_t,
+    bbtc_eb_aerodynamic_coefficients_float_t
+);
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_RESULT(
+    bbtc_eb_basic_aerodynamic_result_double_t,
+    bbtc_eb_aerodynamic_coefficients_double_t
+);
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_RESULT(
+    bbtc_eb_basic_aerodynamic_result_long_double_t,
+    bbtc_eb_aerodynamic_coefficients_long_double_t
+);
+
+#undef BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_RESULT
+
+
+#define BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_ORDER(TYPE)              \
+    static_assert(                                                        \
+        offsetof(TYPE, backward_minus_forward_axial_force_coefficient)    \
+            > offsetof(TYPE, zero_incidence_axial_force_coefficient),     \
+        "EB3.3 backward/forward axial field order must remain frozen"     \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, transverse_force_slope_per_rad)                    \
+            > offsetof(                                                   \
+                TYPE, backward_minus_forward_axial_force_coefficient      \
+            ),                                                            \
+        "EB3.3 transverse-force field order must remain frozen"           \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, transverse_moment_slope_per_rad)                   \
+            > offsetof(TYPE, transverse_force_slope_per_rad),             \
+        "EB3.3 transverse-moment field order must remain frozen"          \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, minimum_calibrated_mach)                           \
+            > offsetof(TYPE, transverse_moment_slope_per_rad),            \
+        "EB3.3 minimum-Mach field order must remain frozen"               \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, maximum_calibrated_mach)                           \
+            > offsetof(TYPE, minimum_calibrated_mach),                    \
+        "EB3.3 maximum-Mach field order must remain frozen"               \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, maximum_calibrated_incidence_rad)                  \
+            > offsetof(TYPE, maximum_calibrated_mach),                    \
+        "EB3.3 incidence-limit field order must remain frozen"            \
+    )
+
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_ORDER(
+    bbtc_eb_basic_aerodynamic_model_float_t
+);
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_ORDER(
+    bbtc_eb_basic_aerodynamic_model_double_t
+);
+BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_ORDER(
+    bbtc_eb_basic_aerodynamic_model_long_double_t
+);
+
+#undef BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_ORDER
+
+
 #define BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(TYPE, SCALAR_TYPE)           \
     static_assert(                                                        \
         std::is_same<                                                     \

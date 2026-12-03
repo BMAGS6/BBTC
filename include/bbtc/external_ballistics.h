@@ -7,8 +7,9 @@
  * foundation, EB1 inertial-vacuum propagation, EB2.1 projectile-relative-air
  * derived-flow evaluation, EB2.2 constant-coefficient drag force, EB2.3
  * inertial constant-drag derivative-provider composition, EB3.1 body-frame
- * relative-air kinematics, and EB3.2 aerodynamic-angle kinematics.
- * Attitude-dependent aerodynamic force/moment models and non-inertial
+ * relative-air kinematics, EB3.2 aerodynamic-angle kinematics, and EB3.3
+ * basic axisymmetric aerodynamic-coefficient evaluation. Dimensional
+ * attitude-dependent aerodynamic force/moment construction and non-inertial
  * acceleration remain later checkpoints.
  */
 
@@ -16,6 +17,8 @@
 #define BBTC_EXTERNAL_BALLISTICS_H
 
 #include <bbtc/external_ballistics/aerodynamic_angles.h>
+#include <bbtc/external_ballistics/aerodynamic_coefficients.h>
+#include <bbtc/external_ballistics/basic_aerodynamic_model.h>
 #include <bbtc/external_ballistics/body_relative_air.h>
 #include <bbtc/external_ballistics/constant_drag.h>
 #include <bbtc/external_ballistics/environment.h>
