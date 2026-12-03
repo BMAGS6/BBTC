@@ -358,6 +358,86 @@ static_assert(
 );
 
 
+#define BBTC_TEST_ASSERT_AERODYNAMIC_ANGLES_TYPES(TYPE, SCALAR_TYPE)       \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.angle_of_attack_rad),                         \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.2 angle_of_attack_rad must use its native scalar family"      \
+    );                                                                    \
+    static_assert(                                                        \
+        std::is_same<                                                     \
+            decltype(TYPE{}.sideslip_angle_rad),                          \
+            SCALAR_TYPE                                                   \
+        >::value,                                                         \
+        "EB3.2 sideslip_angle_rad must use its native scalar family"       \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, angle_of_attack_rad) == 0,                         \
+        "EB3.2 angle_of_attack_rad must remain the first field"            \
+    );                                                                    \
+    static_assert(                                                        \
+        offsetof(TYPE, sideslip_angle_rad)                                \
+            > offsetof(TYPE, angle_of_attack_rad),                        \
+        "EB3.2 sideslip_angle_rad must follow angle_of_attack_rad"         \
+    )
+
+BBTC_TEST_ASSERT_AERODYNAMIC_ANGLES_TYPES(
+    bbtc_eb_aerodynamic_angles_float_t,
+    float
+);
+BBTC_TEST_ASSERT_AERODYNAMIC_ANGLES_TYPES(
+    bbtc_eb_aerodynamic_angles_double_t,
+    double
+);
+BBTC_TEST_ASSERT_AERODYNAMIC_ANGLES_TYPES(
+    bbtc_eb_aerodynamic_angles_long_double_t,
+    long double
+);
+
+#undef BBTC_TEST_ASSERT_AERODYNAMIC_ANGLES_TYPES
+
+using bbtc_test_aerodynamic_angles_float_fn = bbtc_status_e (*)(
+    const bbtc_eb_vec3_float_t*,
+    bbtc_eb_aerodynamic_angles_float_t*
+);
+
+using bbtc_test_aerodynamic_angles_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_vec3_double_t*,
+    bbtc_eb_aerodynamic_angles_double_t*
+);
+
+using bbtc_test_aerodynamic_angles_long_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_vec3_long_double_t*,
+    bbtc_eb_aerodynamic_angles_long_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_aerodynamic_angles_evaluate_float),
+        bbtc_test_aerodynamic_angles_float_fn
+    >::value,
+    "float EB3.2 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_aerodynamic_angles_evaluate_double),
+        bbtc_test_aerodynamic_angles_double_fn
+    >::value,
+    "double EB3.2 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_aerodynamic_angles_evaluate_long_double),
+        bbtc_test_aerodynamic_angles_long_double_fn
+    >::value,
+    "long-double EB3.2 evaluator must use the frozen native signature"
+);
+
+
 #define BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(TYPE, SCALAR_TYPE)           \
     static_assert(                                                        \
         std::is_same<                                                     \

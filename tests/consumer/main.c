@@ -274,6 +274,48 @@ check_external_ballistics_body_relative_air_contract(void)
 
 
 /**
+ * @brief Verifies EB3.2 aerodynamic-angle evaluation downstream.
+ *
+ * @details
+ * A body-frame vector with positive forward, rightward, and downward
+ * projectile-relative-air components proves that `<bbtc/bbtc.h>` exposes the
+ * EB3.2 result type and evaluator, that the static-library symbol links for an
+ * independent consumer, and that both conventional aerodynamic angles are
+ * produced without access to BBTC private implementation headers.
+ *
+ * Exact transcendental values are intentionally not duplicated here; the
+ * dedicated EB3.2 numerical tests own that responsibility. This consumer
+ * fixture verifies the public integration boundary.
+ *
+ * @return `EXIT_SUCCESS` when both expected positive angles are finite and
+ *         physically bounded; otherwise `EXIT_FAILURE`.
+ */
+static int
+check_external_ballistics_aerodynamic_angles_contract(void)
+{
+    const bbtc_eb_vec3_double_t relative_air_body =
+    {
+        .x = 1.0,
+        .y = 1.0,
+        .z = 1.0
+    };
+
+    bbtc_eb_aerodynamic_angles_double_t angles = {0};
+
+    return bbtc_eb_aerodynamic_angles_evaluate_double(
+               &relative_air_body,
+               &angles
+           ) == BBTC_STATUS_SUCCESS
+            && angles.angle_of_attack_rad > 0.0
+            && angles.angle_of_attack_rad < 2.0
+            && angles.sideslip_angle_rad > 0.0
+            && angles.sideslip_angle_rad < 2.0
+        ? EXIT_SUCCESS
+        : EXIT_FAILURE;
+}
+
+
+/**
  * @brief Verifies EB2.2 constant drag through the independent consumer.
  *
  * Binary-exact values verify umbrella-header visibility, static-library
@@ -1752,6 +1794,9 @@ int main(void)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_body_relative_air_contract() != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+
+    if (check_external_ballistics_aerodynamic_angles_contract() != EXIT_SUCCESS)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_constant_drag_contract() != EXIT_SUCCESS)
