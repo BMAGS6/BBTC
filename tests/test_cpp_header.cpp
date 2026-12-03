@@ -827,6 +827,59 @@ BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_ORDER(
 #undef BBTC_TEST_ASSERT_BASIC_AERODYNAMIC_MODEL_ORDER
 
 
+
+using bbtc_test_aerodynamic_force_moment_float_fn = bbtc_status_e (*)(
+    float,
+    float,
+    float,
+    const bbtc_eb_quat_float_t*,
+    const bbtc_eb_aerodynamic_coefficients_float_t*,
+    bbtc_eb_force_moment_float_t*
+);
+
+using bbtc_test_aerodynamic_force_moment_double_fn = bbtc_status_e (*)(
+    double,
+    double,
+    double,
+    const bbtc_eb_quat_double_t*,
+    const bbtc_eb_aerodynamic_coefficients_double_t*,
+    bbtc_eb_force_moment_double_t*
+);
+
+using bbtc_test_aerodynamic_force_moment_long_double_fn = bbtc_status_e (*)(
+    long double,
+    long double,
+    long double,
+    const bbtc_eb_quat_long_double_t*,
+    const bbtc_eb_aerodynamic_coefficients_long_double_t*,
+    bbtc_eb_force_moment_long_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_aerodynamic_force_moment_evaluate_float),
+        bbtc_test_aerodynamic_force_moment_float_fn
+    >::value,
+    "float EB3.4 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_aerodynamic_force_moment_evaluate_double),
+        bbtc_test_aerodynamic_force_moment_double_fn
+    >::value,
+    "double EB3.4 evaluator must use the frozen native signature"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_aerodynamic_force_moment_evaluate_long_double),
+        bbtc_test_aerodynamic_force_moment_long_double_fn
+    >::value,
+    "long-double EB3.4 evaluator must use the frozen native signature"
+);
+
+
 #define BBTC_TEST_ASSERT_CONSTANT_DRAG_MODEL(TYPE, SCALAR_TYPE)           \
     static_assert(                                                        \
         std::is_same<                                                     \

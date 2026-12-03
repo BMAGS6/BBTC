@@ -369,6 +369,54 @@ check_external_ballistics_basic_aerodynamic_model_contract(void)
 
 
 /**
+ * @brief Verifies EB3.4 dimensional aerodynamic loads downstream.
+ *
+ * @details
+ * Identity orientation and binary-exact values verify that the independent
+ * consumer can see and link the EB3.4 public evaluator through
+ * `<bbtc/bbtc.h>`. Detailed range, diagnostic, and rotation edge behavior
+ * remains owned by the dedicated EB3.4 contract test.
+ *
+ * @return `EXIT_SUCCESS` when force and moment dimensionalization are exact;
+ *         otherwise `EXIT_FAILURE`.
+ */
+static int
+check_external_ballistics_aerodynamic_force_moment_contract(void)
+{
+    const bbtc_eb_quat_double_t orientation = {.w = 1.0};
+
+    const bbtc_eb_aerodynamic_coefficients_double_t coefficients =
+    {
+        .force_x_coefficient = 1.0,
+        .force_y_coefficient = -2.0,
+        .force_z_coefficient = 0.5,
+        .roll_moment_coefficient = 0.25,
+        .pitch_moment_coefficient = -0.5,
+        .yaw_moment_coefficient = 1.0
+    };
+
+    bbtc_eb_force_moment_double_t force_moment = {0};
+
+    return bbtc_eb_aerodynamic_force_moment_evaluate_double(
+               2.0,
+               3.0,
+               4.0,
+               &orientation,
+               &coefficients,
+               &force_moment
+           ) == BBTC_STATUS_SUCCESS
+            && force_moment.applied_force_reference_n.x == 6.0
+            && force_moment.applied_force_reference_n.y == -12.0
+            && force_moment.applied_force_reference_n.z == 3.0
+            && force_moment.applied_moment_body_n_m.x == 6.0
+            && force_moment.applied_moment_body_n_m.y == -12.0
+            && force_moment.applied_moment_body_n_m.z == 24.0
+        ? EXIT_SUCCESS
+        : EXIT_FAILURE;
+}
+
+
+/**
  * @brief Verifies EB2.2 constant drag through the independent consumer.
  *
  * Binary-exact values verify umbrella-header visibility, static-library
@@ -1853,6 +1901,12 @@ int main(void)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_basic_aerodynamic_model_contract()
+        != EXIT_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    if (check_external_ballistics_aerodynamic_force_moment_contract()
         != EXIT_SUCCESS)
     {
         return EXIT_FAILURE;
