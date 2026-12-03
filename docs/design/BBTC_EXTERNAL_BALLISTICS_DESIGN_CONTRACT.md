@@ -1,10 +1,10 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.8.0
+**Contract version:** 0.9.0
 
-**Project phase:** EB3.2
+**Project phase:** EB3.3
 
-**Applies to:** `rewrite/eb3_2_aerodynamic_angles_v1`
+**Applies to:** `rewrite/eb3_3_basic_aerodynamic_model_v1`
 
 **Status:** Accepted
 
@@ -8809,3 +8809,1106 @@ EB3.2 is contract-ready for production implementation only when:
 - total incidence, aerodynamic-roll angle, wind axes, coefficients,
   force/moment models, provider composition, spin aerodynamics, SLERP, and
   higher-fidelity behavior remain deferred.
+
+## 58. EB3.3 basic axisymmetric aerodynamic-coefficient model contract
+
+EB3.3 introduces BBTC's first attitude-dependent aerodynamic coefficient
+model.
+
+The milestone remains dimensionless. It converts Mach number plus the already
+evaluated EB3.2 aerodynamic angles into body-axis aerodynamic force and moment
+coefficients.
+
+EB3.3 does NOT yet multiply coefficients by dynamic pressure, reference area,
+reference diameter, or another dimensional quantity. Aerodynamic force and
+moment construction remains EB3.4.
+
+The general coefficient representation is deliberately more general than the
+first concrete model. The representation can describe arbitrary body-axis
+force and moment coefficients, while the EB3.3 basic model intentionally
+implements a simple analytic axisymmetric-projectile law.
+
+The basic model uses exact finite-angle direction geometry reconstructed from
+the EB3.2 aerodynamic angles. Its coefficient magnitudes remain deliberately
+simple, and its transverse coefficient parameters retain their conventional
+small-incidence slope interpretation.
+
+
+### 58.1 Frozen input quantities
+
+The basic EB3.3 evaluator consumes:
+
+```text
+mach_number
+aerodynamic_angles
+basic_aerodynamic_model
+```
+
+where `aerodynamic_angles` is exactly the EB3.2 result:
+
+```text
+alpha = angle_of_attack_rad
+beta  = sideslip_angle_rad
+```
+
+The EB3.2 sign conventions remain unchanged:
+
+```text
++X = body-forward / nose
++Y = body-right
++Z = body-down
+```
+
+and:
+
+```text
+alpha = atan2(w, u)
+beta  = atan2(v, hypot(u, w))
+```
+
+EB3.3 MUST NOT negate, swap, reinterpret, or convert those angles into incoming
+airflow conventions.
+
+Mach number is a nonnegative dimensionless scalar.
+
+Mach is present in the EB3.3 public evaluator from the first model revision so
+the model boundary does not require redesign when later aerodynamic models
+become Mach-dependent.
+
+The EB3.3 basic analytic coefficient equations themselves are deliberately
+Mach-independent. In this milestone Mach participates in calibration-domain
+classification only.
+
+Mach-dependent coefficient interpolation, lookup tables, transonic models, and
+high-fidelity projectile data remain later milestones.
+
+
+### 58.2 General body-axis aerodynamic coefficient representation
+
+EB3.3 introduces a general six-component body-axis coefficient representation.
+
+Using conventional symbolic notation:
+
+```text
+C_X = body +X force coefficient
+C_Y = body +Y force coefficient
+C_Z = body +Z force coefficient
+
+C_l = positive moment coefficient about body +X
+C_m = positive moment coefficient about body +Y
+C_n = positive moment coefficient about body +Z
+```
+
+The public result families are:
+
+```c
+typedef struct bbtc_eb_aerodynamic_coefficients_float_t
+{
+    float force_x_coefficient;
+    float force_y_coefficient;
+    float force_z_coefficient;
+
+    float roll_moment_coefficient;
+    float pitch_moment_coefficient;
+    float yaw_moment_coefficient;
+}
+bbtc_eb_aerodynamic_coefficients_float_t;
+
+typedef struct bbtc_eb_aerodynamic_coefficients_double_t
+{
+    double force_x_coefficient;
+    double force_y_coefficient;
+    double force_z_coefficient;
+
+    double roll_moment_coefficient;
+    double pitch_moment_coefficient;
+    double yaw_moment_coefficient;
+}
+bbtc_eb_aerodynamic_coefficients_double_t;
+
+typedef struct bbtc_eb_aerodynamic_coefficients_long_double_t
+{
+    long double force_x_coefficient;
+    long double force_y_coefficient;
+    long double force_z_coefficient;
+
+    long double roll_moment_coefficient;
+    long double pitch_moment_coefficient;
+    long double yaw_moment_coefficient;
+}
+bbtc_eb_aerodynamic_coefficients_long_double_t;
+```
+
+All six fields are dimensionless.
+
+Their declaration order, names, body-axis meanings, and precision-family types
+are provisional while contract version 0.9.0 remains Draft and become frozen
+only when the EB3.3 contract is Accepted.
+
+
+### 58.3 Coefficient normalization semantics
+
+Although EB3.3 does not yet dimensionalize aerodynamic loads, coefficient
+normalization MUST be unambiguous.
+
+For later EB3.4 dimensionalization:
+
+```text
+F_body = q * S_ref * (C_X, C_Y, C_Z)
+```
+
+where:
+
+```text
+q     = dynamic pressure
+S_ref = B3 projectile reference_area_m2
+```
+
+The moment coefficients correspond to:
+
+```text
+M_body = q * S_ref * d_ref * (C_l, C_m, C_n)
+```
+
+where:
+
+```text
+d_ref = B3 projectile reference_diameter_m
+```
+
+EB3.3 itself receives neither `q`, `S_ref`, nor `d_ref` and MUST NOT perform
+those multiplications.
+
+The already frozen independence of B3 reference area and reference diameter
+remains unchanged.
+
+
+### 58.4 Exact axisymmetric direction reconstruction
+
+For every mathematically valid EB3.2 aerodynamic-angle pair, define the
+represented unit projectile-relative-air direction in body axes as:
+
+```text
+d_x = cos(beta) * cos(alpha)
+d_y = sin(beta)
+d_z = cos(beta) * sin(alpha)
+```
+
+This follows directly from the frozen EB3.2 definitions:
+
+```text
+alpha = atan2(w, u)
+beta  = atan2(v, hypot(u, w))
+```
+
+The body-X axis is the projectile's axis of symmetry.
+
+Define the transverse direction coordinates:
+
+```text
+t_y = d_y
+t_z = d_z
+```
+
+and their squared magnitude:
+
+```text
+t2 = t_y*t_y + t_z*t_z
+```
+
+Mathematically:
+
+```text
+t2 = sin(total_incidence)^2
+```
+
+and therefore:
+
+```text
+0 <= t2 <= 1
+```
+
+in exact arithmetic.
+
+`t2` is invariant under rotation of the represented direction about body +X
+and is therefore suitable for transverse-axis magnitude calculations.
+
+However, `t2` alone MUST NOT be used as a globally unique axial-incidence
+coordinate. Because:
+
+```text
+sin(theta)^2 = sin(pi - theta)^2
+```
+
+it cannot distinguish a forward-facing direction from the corresponding
+rearward-facing direction.
+
+Axisymmetry about body +X does not imply fore-aft symmetry. An axisymmetric
+projectile may have aerodynamically different nose and base geometry.
+
+The EB3.3 axial law therefore uses the directional coordinate defined in
+section 58.6 rather than `t2` directly.
+
+
+### 58.5 Angular endpoint canonicalization for direction reconstruction
+
+The implementation MUST NOT allow ordinary transcendental roundoff at exact
+angular branch endpoints to invent a physically spurious transverse component.
+
+The matching native-family endpoints are:
+
+```text
+pi
+half_pi
+```
+
+constructed without non-standard `M_PI` and without routing through another
+scalar family.
+
+For a represented:
+
+```text
+alpha == +pi
+```
+
+or:
+
+```text
+alpha == -pi
+```
+
+the direction reconstruction MUST use exactly:
+
+```text
+sin(alpha) = +0
+cos(alpha) = -1
+```
+
+for geometric reconstruction.
+
+For:
+
+```text
+beta == +half_pi
+```
+
+the reconstruction MUST use exactly:
+
+```text
+sin(beta) = +1
+cos(beta) = +0
+```
+
+and for:
+
+```text
+beta == -half_pi
+```
+
+it MUST use exactly:
+
+```text
+sin(beta) = -1
+cos(beta) = +0
+```
+
+All exact-zero represented angles are canonicalized to positive zero before
+direction reconstruction.
+
+These endpoint rules operate on the representable EB3.2 angle values. They do
+not attempt to reconstruct directional information already lost to native
+floating-point rounding.
+
+In particular, EB3.2 permits an extremely lateral but nondegenerate physical
+direction to round to `beta == +/-half_pi`. Once only that represented angular
+result reaches EB3.3, the corresponding represented direction is the exact
+lateral angular endpoint.
+
+
+### 58.6 Total-incidence and axial-incidence coordinate
+
+Define:
+
+```text
+transverse_magnitude = hypot(t_y, t_z)
+```
+
+and:
+
+```text
+incidence_rad = atan2(transverse_magnitude, d_x)
+```
+
+using the matching native scalar family.
+
+Therefore:
+
+```text
+0 <= incidence_rad <= pi
+```
+
+The incidence is the represented angular separation between body +X and the
+projectile-relative-air direction.
+
+Unlike independent alpha/beta limits, this quantity is invariant under rotation
+of an axisymmetric projectile about body +X.
+
+EB3.3 does not expose `incidence_rad` as a new public result member. It is an
+internal derived quantity used for calibration applicability.
+
+For the basic axial coefficient law, define the half-incidence-square
+coordinate:
+
+```text
+h2 = sin(incidence_rad / 2)^2
+```
+
+which is mathematically equivalent to:
+
+```text
+h2 = (1 - d_x) / 2
+```
+
+and satisfies:
+
+```text
+0 <= h2 <= 1
+```
+
+with exact directional landmarks:
+
+```text
+incidence = 0      -> h2 = 0
+incidence = pi / 2 -> h2 = 1 / 2
+incidence = pi     -> h2 = 1
+```
+
+Unlike `sin(incidence)^2`, `h2` distinguishes forward and backward
+orientations while remaining invariant under body-X roll.
+
+The implementation MUST evaluate `h2` without unnecessary cancellation near
+forward flight.
+
+One acceptable native-family procedure is:
+
+```text
+if d_x >= 0:
+    h2 = t2 / (2 * (1 + d_x))
+else:
+    h2 = (1 - d_x) / 2
+```
+
+For `d_x >= 0`, the first form follows from:
+
+```text
+sin(incidence)^2 =
+    (1 - cos(incidence)) * (1 + cos(incidence))
+```
+
+and avoids subtracting nearly equal values when `d_x` is close to +1.
+
+For `d_x < 0`, direct subtraction is well-conditioned because `1 - d_x` is
+at least one.
+
+The generated `h2` MUST be finite. A generated value outside `[0, 1]` beyond
+ordinary representable arithmetic consistency is a numerical failure rather
+than something the implementation silently clamps.
+
+
+### 58.7 Basic axisymmetric model parameters
+
+The first concrete EB3.3 model is an intentionally simple analytic
+axisymmetric-projectile model.
+
+Each precision family contains exactly these scalar parameters, in this
+provisional order:
+
+```text
+zero_incidence_axial_force_coefficient
+backward_minus_forward_axial_force_coefficient
+transverse_force_slope_per_rad
+transverse_moment_slope_per_rad
+minimum_calibrated_mach
+maximum_calibrated_mach
+maximum_calibrated_incidence_rad
+```
+
+The provisional native-float structure is:
+
+```c
+typedef struct bbtc_eb_basic_aerodynamic_model_float_t
+{
+    float zero_incidence_axial_force_coefficient;
+    float backward_minus_forward_axial_force_coefficient;
+    float transverse_force_slope_per_rad;
+    float transverse_moment_slope_per_rad;
+
+    float minimum_calibrated_mach;
+    float maximum_calibrated_mach;
+    float maximum_calibrated_incidence_rad;
+}
+bbtc_eb_basic_aerodynamic_model_float_t;
+```
+
+with matching native `double` and `long double` families.
+
+The four aerodynamic coefficient parameters MAY have either sign.
+
+BBTC MUST NOT silently force:
+
+- negative axial coefficients;
+- any sign for the backward-minus-forward axial difference;
+- positive transverse-force slope;
+- negative restoring-moment slope; or
+- static aerodynamic stability.
+
+The axial parameters have exact endpoint meanings:
+
+```text
+C_X(forward) =
+    zero_incidence_axial_force_coefficient
+
+C_X(backward) =
+    zero_incidence_axial_force_coefficient
+    + backward_minus_forward_axial_force_coefficient
+```
+
+Thus:
+
+```text
+backward_minus_forward_axial_force_coefficient
+    = C_X(backward) - C_X(forward)
+```
+
+within this basic model.
+
+The names `transverse_force_slope_per_rad` and
+`transverse_moment_slope_per_rad` describe the zero-incidence derivatives of
+the corresponding transverse coefficient magnitudes.
+
+
+### 58.8 Frozen analytic coefficient law
+
+Using the reconstructed direction coordinates:
+
+```text
+d_x
+t_y
+t_z
+t2
+h2
+```
+
+the EB3.3 basic model evaluates:
+
+```text
+C_X =
+    zero_incidence_axial_force_coefficient
+    + backward_minus_forward_axial_force_coefficient * h2
+
+C_Y =
+    -transverse_force_slope_per_rad * t_y
+
+C_Z =
+    -transverse_force_slope_per_rad * t_z
+
+C_l = 0
+
+C_m =
+    transverse_moment_slope_per_rad * t_z
+
+C_n =
+    -transverse_moment_slope_per_rad * t_y
+```
+
+These equations are the complete EB3.3 basic analytic model.
+
+No hidden coefficient, empirical multiplier, Mach correction, alpha/beta
+linearization, cross-coupling term, fore-aft symmetry assumption, or
+normalization factor may be introduced by the implementation.
+
+
+### 58.9 Axisymmetry and force-sign interpretation
+
+The basic model shares one transverse-force slope between body Y and Z and one
+transverse-moment slope between pitch and yaw.
+
+This is a true geometric axisymmetry assumption about body +X.
+
+It does NOT imply fore-aft symmetry about a transverse plane.
+
+For a positive transverse-force slope:
+
+```text
+t_y > 0 -> C_Y < 0
+t_z > 0 -> C_Z < 0
+```
+
+so the transverse aerodynamic force opposes the represented transverse
+projectile-relative-air direction.
+
+At exact forward represented flight:
+
+```text
+d = (+1, 0, 0)
+t_y = 0
+t_z = 0
+h2 = 0
+```
+
+and therefore:
+
+```text
+C_X = zero_incidence_axial_force_coefficient
+```
+
+At exact backward represented flight:
+
+```text
+d = (-1, 0, 0)
+t_y = 0
+t_z = 0
+h2 = 1
+```
+
+and therefore:
+
+```text
+C_X =
+    zero_incidence_axial_force_coefficient
+    + backward_minus_forward_axial_force_coefficient
+```
+
+Both exact axial directions produce zero transverse force and moment
+coefficients, while their axial coefficients MAY differ.
+
+The sign of all axial coefficient parameters remains caller-controlled.
+
+A typical passive drag-like configuration would ordinarily use negative body-X
+force coefficients because positive body X points toward the projectile nose,
+but EB3.3 does not enforce that policy.
+
+
+### 58.10 Pitch/yaw moment sign convention
+
+BBTC uses right-handed moments about the canonical body axes.
+
+Positive moment about body +Y rotates the nose from +X toward -Z, corresponding
+to nose-up pitch in the BBTC +Z-down body system.
+
+Positive moment about body +Z rotates the nose from +X toward +Y, corresponding
+to nose-right yaw.
+
+Therefore:
+
+```text
+C_m = transverse_moment_slope_per_rad * t_z
+C_n = -transverse_moment_slope_per_rad * t_y
+```
+
+has the restoring small-incidence interpretation:
+
+```text
+transverse_moment_slope_per_rad < 0
+```
+
+giving, near forward relative flight:
+
+```text
+positive t_z -> negative C_m -> restoring nose-down pitch
+positive t_y -> positive C_n -> restoring nose-right yaw
+```
+
+The sign remains an explicit model property. EB3.3 MUST NOT require a
+statically stable coefficient set.
+
+
+### 58.11 Roll-moment behavior
+
+The basic axisymmetric EB3.3 model evaluates:
+
+```text
+C_l = +0
+```
+
+exactly.
+
+This does not assert that real spinning projectiles have zero aerodynamic roll
+moment.
+
+Roll damping, spin torque, Magnus behavior, asymmetric geometry, fin effects,
+and other roll-producing mechanisms remain later milestones.
+
+
+### 58.12 Calibration domain and applicability
+
+Mathematical validity and calibration applicability are distinct.
+
+The model contains the inclusive axisymmetric calibration domain:
+
+```text
+minimum_calibrated_mach
+    <= Mach
+    <= maximum_calibrated_mach
+
+incidence_rad
+    <= maximum_calibrated_incidence_rad
+```
+
+where `incidence_rad` is the total incidence from section 58.6.
+
+A mathematically valid evaluation outside one or more calibration bounds MUST
+still evaluate the coefficient equations.
+
+Such a successful extrapolated result MUST include:
+
+```text
+BBTC_APPLICABILITY_OUTSIDE_CALIBRATION_DOMAIN
+```
+
+in its applicability flags.
+
+Being outside calibration MUST NOT by itself return
+`BBTC_STATUS_OUTSIDE_DOMAIN` or another execution failure.
+
+No warning or applicability bit other than already public BBTC metadata is
+introduced by EB3.3.
+
+
+### 58.13 Basic-model result family
+
+To preserve transactional single-output behavior, the basic model returns one
+result object containing the general coefficient representation plus
+applicability metadata.
+
+The provisional native-float form is:
+
+```c
+typedef struct bbtc_eb_basic_aerodynamic_result_float_t
+{
+    bbtc_eb_aerodynamic_coefficients_float_t coefficients;
+    bbtc_applicability_flags_t applicability_flags;
+}
+bbtc_eb_basic_aerodynamic_result_float_t;
+```
+
+with matching native `double` and `long double` families.
+
+The coefficient representation itself remains free of applicability metadata
+so later models can reuse it independently.
+
+
+### 58.14 Public API boundary
+
+EB3.3 provisionally introduces:
+
+```text
+include/bbtc/external_ballistics/aerodynamic_coefficients.h
+include/bbtc/external_ballistics/basic_aerodynamic_model.h
+src/external/basic_aerodynamic_model.c
+```
+
+The public model validators are provisionally:
+
+```c
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_validate_float(
+    const bbtc_eb_basic_aerodynamic_model_float_t* model
+);
+
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_validate_double(
+    const bbtc_eb_basic_aerodynamic_model_double_t* model
+);
+
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_validate_long_double(
+    const bbtc_eb_basic_aerodynamic_model_long_double_t* model
+);
+```
+
+The public evaluator families are provisionally:
+
+```c
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_evaluate_float(
+    float mach_number,
+    const bbtc_eb_aerodynamic_angles_float_t* aerodynamic_angles,
+    const bbtc_eb_basic_aerodynamic_model_float_t* model,
+    bbtc_eb_basic_aerodynamic_result_float_t* out_result
+);
+
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_evaluate_double(
+    double mach_number,
+    const bbtc_eb_aerodynamic_angles_double_t* aerodynamic_angles,
+    const bbtc_eb_basic_aerodynamic_model_double_t* model,
+    bbtc_eb_basic_aerodynamic_result_double_t* out_result
+);
+
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_evaluate_long_double(
+    long double mach_number,
+    const bbtc_eb_aerodynamic_angles_long_double_t* aerodynamic_angles,
+    const bbtc_eb_basic_aerodynamic_model_long_double_t* model,
+    bbtc_eb_basic_aerodynamic_result_long_double_t* out_result
+);
+```
+
+No callback/provider abstraction is introduced in EB3.3.
+
+
+### 58.15 Precision-family and mathematical requirements
+
+The float evaluator MUST use native `float` storage and matching:
+
+```text
+sinf
+cosf
+hypotf
+atan2f
+fabsf
+```
+
+operations where required.
+
+The double evaluator MUST use native `double` storage and matching:
+
+```text
+sin
+cos
+hypot
+atan2
+fabs
+```
+
+operations where required.
+
+The long-double evaluator MUST use native `long double` storage and matching:
+
+```text
+sinl
+cosl
+hypotl
+atan2l
+fabsl
+```
+
+operations where required.
+
+No validation, trigonometric operation, hypotenuse evaluation, absolute-value
+operation, multiplication, addition, comparison, or intermediate coefficient
+arithmetic may route through another scalar family.
+
+The implementation MUST NOT depend on non-standard `M_PI`.
+
+
+### 58.16 Model validation
+
+For each precision family, model validation MUST apply this deterministic
+precedence:
+
+1. null model pointer -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. any NaN model scalar -> `BBTC_STATUS_NAN_INPUT`;
+3. otherwise any positive or negative infinity model scalar ->
+   `BBTC_STATUS_NONFINITE_INPUT`;
+4. negative `minimum_calibrated_mach` ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+5. negative `maximum_calibrated_mach` ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+6. negative `maximum_calibrated_incidence_rad` ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+7. `maximum_calibrated_incidence_rad > pi` ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+8. `maximum_calibrated_mach < minimum_calibrated_mach` ->
+   `BBTC_STATUS_INCONSISTENT_CONFIGURATION`;
+9. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+The aerodynamic coefficient parameters themselves may be any finite values.
+
+
+### 58.17 Evaluator validation and diagnostic precedence
+
+For each precision family, evaluator processing MUST use this precedence:
+
+1. null output pointer -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. null aerodynamic-angle pointer or null model pointer ->
+   `BBTC_STATUS_INVALID_ARGUMENT`, with nonnull output zeroed;
+3. copy the complete aerodynamic-angle input and complete model into local
+   storage before modifying caller output;
+4. clear caller output to exact zero;
+5. any NaN among Mach, both aerodynamic angles, or any model scalar ->
+   `BBTC_STATUS_NAN_INPUT`;
+6. otherwise any infinity among Mach, both aerodynamic angles, or any model
+   scalar -> `BBTC_STATUS_NONFINITE_INPUT`;
+7. otherwise negative Mach -> `BBTC_STATUS_OUTSIDE_DOMAIN`;
+8. otherwise alpha outside the EB3.2 representable range `[-pi, +pi]` ->
+   `BBTC_STATUS_OUTSIDE_DOMAIN`;
+9. otherwise beta outside the EB3.2 representable range
+   `[-pi/2, +pi/2]` -> `BBTC_STATUS_OUTSIDE_DOMAIN`;
+10. otherwise invalid calibration-domain bounds use the same
+    `OUTSIDE_DOMAIN` or `INCONSISTENT_CONFIGURATION` classification as the
+    model validator;
+11. otherwise failure of native direction reconstruction, incidence
+    calculation, or coefficient arithmetic to produce finite representable
+    output -> `BBTC_STATUS_NUMERICAL_FAILURE`;
+12. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+NaN precedence is global across all numeric evaluator inputs.
+
+Every failure with nonnull output MUST leave coefficients and applicability
+flags as the exact all-zero result.
+
+No partially generated direction, incidence, coefficient, or metadata result
+may be committed to caller storage.
+
+
+### 58.18 Native angular endpoint construction
+
+Matching native-family `pi` and `half_pi` values MUST be constructed without
+`M_PI` and without cross-family arithmetic.
+
+One acceptable construction is:
+
+```text
+pi      = abs(atan2(+0, -1))
+half_pi = atan2(+1, +0)
+```
+
+using the matching native family.
+
+These same endpoint values MUST be used both for range validation and the exact
+endpoint reconstruction rules from section 58.5.
+
+
+### 58.19 Successful evaluation procedure
+
+After all validation succeeds, EB3.3 MUST:
+
+```text
+1. canonicalize exact-zero local alpha and beta to positive zero;
+2. construct native pi and half_pi endpoints;
+3. evaluate sin(alpha) and cos(alpha), applying exact +/-pi endpoint
+   canonicalization;
+4. evaluate sin(beta) and cos(beta), applying exact +/-half_pi endpoint
+   canonicalization;
+5. compute:
+       d_x = cos(beta) * cos(alpha)
+       t_y = sin(beta)
+       t_z = cos(beta) * sin(alpha);
+6. verify reconstructed direction components are finite;
+7. compute:
+       t2 = t_y*t_y + t_z*t_z;
+8. compute h2 through the cancellation-resistant procedure from section 58.6;
+9. verify h2 is finite and lies in its physical interval [0, 1];
+10. compute:
+        transverse_magnitude = hypot(t_y, t_z)
+        incidence_rad = atan2(transverse_magnitude, d_x);
+11. verify all generated geometric intermediates are finite;
+12. compute the six coefficients from section 58.8;
+13. verify every generated coefficient is finite;
+14. set `C_l` to exact positive zero;
+15. determine calibration applicability from Mach and `incidence_rad`;
+16. set `OUTSIDE_CALIBRATION_DOMAIN` when either inclusive calibration bound is
+    exceeded;
+17. commit the complete result exactly once.
+```
+
+If generated native geometry or coefficient arithmetic produces NaN, infinity,
+or an impossible generated axial-incidence coordinate from otherwise valid
+finite input, evaluation returns `BBTC_STATUS_NUMERICAL_FAILURE` with
+exact-zero caller output.
+
+
+### 58.20 Physical and mathematical invariants
+
+For every successful EB3.3 basic-model evaluation:
+
+- all six coefficients are finite;
+- all coefficients are dimensionless;
+- `C_l` is exact positive zero;
+- reconstructed `(d_x, t_y, t_z)` represents the supplied aerodynamic angles;
+- exact forward and exact backward represented flow produce exact-zero
+  transverse force and moment coefficients;
+- `h2` is invariant under represented rotation about body +X;
+- `h2 == 0` for exact forward represented flow;
+- `h2 == 1` for exact backward represented flow;
+- `C_X(forward)` equals `zero_incidence_axial_force_coefficient`;
+- `C_X(backward) - C_X(forward)` equals
+  `backward_minus_forward_axial_force_coefficient`, subject only to native
+  arithmetic;
+- the axial law does not impose fore-aft symmetry;
+- `C_Y` and `C_Z` transform as a transverse body-axis vector under rotation
+  about +X;
+- `C_m` and `C_n` transform with the corresponding frozen pitch/yaw sign
+  mapping under rotation about +X;
+- the same transverse-force slope governs both transverse axes;
+- the same transverse-moment slope governs both transverse axes;
+- total incidence and `C_X` are invariant under represented roll rotation about
+  body +X;
+- Mach does not alter coefficient values in the EB3.3 basic model;
+- Mach may alter only calibration applicability;
+- caller-owned angle and model inputs are never modified; and
+- successful extrapolation remains `BBTC_STATUS_SUCCESS` while reporting the
+  applicability bit.
+
+
+### 58.21 Required validation coverage
+
+The dedicated EB3.3 test source is provisionally:
+
+```text
+tests/test_eb_basic_aerodynamic_model.c
+```
+
+with provisional CTest name:
+
+```text
+bbtc.eb_basic_aerodynamic_model
+```
+
+Required coverage includes all three native scalar families and at least:
+
+- zero-incidence coefficient evaluation;
+- ordinary positive and negative alpha;
+- ordinary positive and negative beta;
+- combined alpha/beta evaluation;
+- independently calculated coefficient cases;
+- exact `C_l == +0`;
+- exact forward-axis transverse zero;
+- exact backward-axis transverse zero;
+- exact forward axial coefficient;
+- exact backward axial coefficient;
+- exact backward-minus-forward axial coefficient difference;
+- 90-degree incidence producing `h2 == 1/2`;
+- unequal axial response for complementary forward/rearward incidences when the
+  backward-minus-forward parameter is nonzero;
+- cancellation-resistant small-incidence axial behavior;
+- exact `+pi` and `-pi` alpha endpoint reconstruction;
+- exact `+pi/2` and `-pi/2` beta endpoint reconstruction;
+- axisymmetric roll covariance of Y/Z force coefficients;
+- axisymmetric roll covariance of pitch/yaw moment coefficients;
+- axial-coefficient invariance under rotation about body +X;
+- total-incidence invariance under rotation about body +X;
+- positive transverse-force slope opposing the represented transverse
+  relative-flight direction;
+- a negative transverse-moment slope demonstrating restoring small-incidence
+  pitch and yaw signs;
+- a positive transverse-moment slope demonstrating deliberately unstable
+  small-incidence signs;
+- Mach invariance of coefficient values;
+- inside-calibration applicability;
+- Mach below calibration;
+- Mach above calibration;
+- incidence outside calibration;
+- multiple simultaneous calibration violations producing the same
+  applicability bit;
+- successful extrapolation outside calibration;
+- exact calibration-bound inclusivity;
+- invalid maximum calibrated incidence below zero;
+- invalid maximum calibrated incidence above pi;
+- negative-Mach rejection;
+- invalid alpha/beta range rejection;
+- null-pointer behavior;
+- NaN precedence over infinity across Mach, angles, and model fields;
+- model-calibration validation;
+- transactional exact-zero failure output;
+- generated-coefficient overflow -> numerical failure;
+- native float, double, and long-double operation;
+- public-header C++ compatibility; and
+- independent consumer linkage and runtime coverage.
+
+Normal tests, strict-warning GCC, strict-warning Clang, AddressSanitizer, and
+UndefinedBehaviorSanitizer gates MUST remain green.
+
+
+### 58.22 Deliberately deferred behavior
+
+EB3.3 does NOT define or implement:
+
+- dimensional aerodynamic force;
+- dimensional aerodynamic moment;
+- world/reference-frame force transformation;
+- aerodynamic center or center of pressure;
+- Mach-dependent coefficient curves;
+- tabulated coefficient interpolation;
+- G1 or G7 drag functions;
+- ballistic coefficient models;
+- aerodynamic-roll angle;
+- total incidence as a new public result quantity;
+- wind-axis coefficient storage;
+- lift/drag wind-axis decomposition;
+- roll damping;
+- spin torque;
+- Magnus force;
+- yaw of repose;
+- gyroscopic stability;
+- dynamic aerodynamic derivatives;
+- asymmetric projectile models;
+- fin or control-surface models;
+- generic aerodynamic-model callbacks/providers;
+- derivative-provider composition;
+- integration changes;
+- collision behavior; or
+- Cubes of Honor gameplay, rendering, networking, weapon, or damage policy.
+
+Those remain later independently reviewed milestones.
+
+
+## 59. Acceptance criteria for EB3.3
+
+EB3.3 is contract-ready for production implementation only when:
+
+- contract version 0.9.0 has been adversarially reviewed and changed from
+  `Draft` to `Accepted` before any EB3.3 production code is committed;
+- EB3.2 remains sealed at implementation commit
+  `63e9637c209801b3043b3fc6589c222f71f2ddf7`;
+- the coefficient representation remains six-component and body-axis;
+- force coefficient normalization is frozen to `q * S_ref`;
+- moment coefficient normalization is frozen to `q * S_ref * d_ref`;
+- the coefficient representation remains more general than the first concrete
+  model;
+- the first concrete model remains explicitly axisymmetric about body +X;
+- axisymmetry does not imply or require fore-aft symmetry;
+- represented direction reconstruction from alpha/beta uses the exact
+  finite-angle geometry in section 58.4;
+- exact angular endpoints cannot create spurious transverse components through
+  ordinary libm roundoff;
+- exact forward and backward represented flow have zero transverse force and
+  moment coefficients;
+- the axial incidence coordinate is
+  `h2 = sin(total_incidence / 2)^2`;
+- `h2` is evaluated using the cancellation-resistant procedure from section
+  58.6;
+- `h2` distinguishes exact forward and exact backward represented flow;
+- the backward-minus-forward axial coefficient parameter has the exact endpoint
+  meaning frozen in section 58.7;
+- Mach is present in the evaluator from the first EB3.3 API;
+- the basic analytic coefficients remain Mach-independent;
+- Mach affects calibration applicability only;
+- calibration incidence is the total axisymmetric incidence;
+- the frozen basic analytic equations remain exactly those in section 58.8;
+- transverse force opposes the represented transverse relative-flight
+  direction when the transverse-force slope is positive;
+- a negative transverse-moment slope has the frozen restoring small-incidence
+  pitch/yaw interpretation;
+- BBTC does not require the caller's coefficients to imply stability or passive
+  drag;
+- `C_l` remains exact positive zero;
+- mathematical validity and calibration applicability remain distinct;
+- valid out-of-calibration inputs remain successful extrapolations;
+- `BBTC_APPLICABILITY_OUTSIDE_CALIBRATION_DOMAIN` reports calibration escape;
+- model calibration bounds are finite, physically meaningful, and internally
+  consistent;
+- NaN precedence remains global and deterministic;
+- failure output remains transactional exact-zero;
+- all scalar families remain native and independent;
+- no generic provider abstraction is introduced;
+- public filenames, types, field order, function signatures, test filename, and
+  CTest name are frozen only at contract acceptance;
+- C, C++, and independent-consumer coverage remains required;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required; and
+- dimensional loads, Mach-dependent curves, tables, ballistic coefficients,
+  spin aerodynamics, provider composition, and high-fidelity behavior remain
+  deferred.
