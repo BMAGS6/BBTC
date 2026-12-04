@@ -1,14 +1,14 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.10.0
+**Contract version:** 0.11.0
 
-**Project phase:** EB3.4
+**Project phase:** EB3.5
 
-**Applies to:** `rewrite/eb3_4_aerodynamic_force_moment_v1`
+**Applies to:** `rewrite/eb3_5_aerodynamic_provider_composition_v1`
 
 **Status:** Accepted
 
-**Date:** 2026-12-03
+**Date:** 2026-12-04
 
 ## 1. Purpose
 
@@ -10686,3 +10686,1019 @@ EB3.4 is contract-ready for production implementation only when:
   UndefinedBehaviorSanitizer gates remain required; and
 - EB3.5 remains responsible for composing upstream environment, relative-air,
   orientation, coefficient-model, and rigid-body derivative stages.
+
+
+## 62. EB3.5 aerodynamic derivative-provider composition contract
+
+EB3.5 composes the already accepted EB2.1 and EB3.1 through EB3.4
+aerodynamic primitives into an inertial rigid-body derivative-provider path.
+
+This milestone is primarily a composition boundary. It does not replace the
+physical equations or numerical contracts already frozen by the upstream
+milestones.
+
+The EB3.5 composition path is:
+
+```text
+B2 rigid-body state
+        |
+        v
+B7 reference-frame provider
+        |
+        v
+B5 environment provider
+        |
+        v
+EB2.1 relative-air evaluation
+        |
+        v
+EB3.1 body-relative-air transformation
+        |
+        v
+EB3.2 aerodynamic-angle evaluation
+        |
+        v
+EB3 aerodynamic-coefficient provider
+        |
+        v
+EB3.4 aerodynamic force/moment evaluation
+        |
+        v
+B8 constant + aerodynamic load composition
+        |
+        v
+EB1.1 inertial rigid-body derivative
+```
+
+A mandatory structural zero-aerodynamic-load fast path short-circuits the
+aerodynamic stages after EB2.1 only when zero density or zero relative-air
+speed establishes that no aerodynamic load exists, as defined below.
+
+
+### 62.1 Scope and inertial-frame restriction
+
+EB3.5 remains an inertial-reference-frame composition.
+
+It MUST reuse the same inertial-frame compatibility rule already frozen by
+EB1.1 and EB2.3.
+
+After sampling B7, every component of:
+
+```text
+reference_frame_origin_acceleration_reference_m_per_s2
+reference_frame_angular_velocity_reference_rad_per_s
+reference_frame_angular_acceleration_reference_rad_per_s2
+```
+
+MUST compare equal to zero.
+
+Positive and negative zero are equivalent.
+
+A nonzero value in any of those fields returns:
+
+```text
+BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION
+```
+
+before environment sampling.
+
+Physical gravitational acceleration remains permitted and continues to enter
+the rigid-body derivative through EB1.1.
+
+EB3.5 MUST NOT evaluate Coriolis, centrifugal, Euler, or another non-inertial
+acceleration. Those remain EB6 work.
+
+
+### 62.2 General aerodynamic-coefficient provider result
+
+EB3.5 introduces these exact precision-qualified result records:
+
+```c
+typedef struct bbtc_eb_aerodynamic_coefficient_result_float_t
+{
+    bbtc_eb_aerodynamic_coefficients_float_t coefficients;
+    bbtc_applicability_flags_t applicability_flags;
+}
+bbtc_eb_aerodynamic_coefficient_result_float_t;
+
+typedef struct bbtc_eb_aerodynamic_coefficient_result_double_t
+{
+    bbtc_eb_aerodynamic_coefficients_double_t coefficients;
+    bbtc_applicability_flags_t applicability_flags;
+}
+bbtc_eb_aerodynamic_coefficient_result_double_t;
+
+typedef struct bbtc_eb_aerodynamic_coefficient_result_long_double_t
+{
+    bbtc_eb_aerodynamic_coefficients_long_double_t coefficients;
+    bbtc_applicability_flags_t applicability_flags;
+}
+bbtc_eb_aerodynamic_coefficient_result_long_double_t;
+```
+
+The declaration order `coefficients`, then `applicability_flags`, is frozen.
+
+`coefficients` is the matching sealed EB3.3 six-component general aerodynamic
+coefficient record.
+
+`applicability_flags` is `bbtc_applicability_flags_t`.
+
+The coefficient record remains purely dimensionless.
+
+Applicability metadata remains advisory metadata and MUST NOT be encoded into
+`bbtc_status_e`.
+
+A mathematically successful coefficient evaluation outside a model's
+calibration domain may therefore return:
+
+```text
+BBTC_STATUS_SUCCESS
+```
+
+while reporting one or more applicability bits.
+
+
+### 62.3 Aerodynamic-coefficient provider callback
+
+EB3.5 introduces:
+
+```text
+include/bbtc/external_ballistics/aerodynamic_coefficient_provider.h
+```
+
+with these exact callback typedefs:
+
+```c
+typedef bbtc_status_e
+(*bbtc_eb_aerodynamic_coefficient_provider_float_fn)(
+    const void* context,
+    float mach_number,
+    const bbtc_eb_aerodynamic_angles_float_t* aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_float_t* out_result
+);
+
+typedef bbtc_status_e
+(*bbtc_eb_aerodynamic_coefficient_provider_double_fn)(
+    const void* context,
+    double mach_number,
+    const bbtc_eb_aerodynamic_angles_double_t* aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_double_t* out_result
+);
+
+typedef bbtc_status_e
+(*bbtc_eb_aerodynamic_coefficient_provider_long_double_fn)(
+    const void* context,
+    long double mach_number,
+    const bbtc_eb_aerodynamic_angles_long_double_t* aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_long_double_t* out_result
+);
+```
+
+The callback parameter order `context`, `mach_number`, `aerodynamic_angles`,
+then `out_result` is frozen.
+
+The callback request is deliberately dimensionless and angle based.
+
+On callback entry, `out_result` contains the exact all-zero general provider
+result established by dispatch. A callback returning `BBTC_STATUS_SUCCESS`
+MUST fully initialize every named member of `out_result`; the initial zero
+state is deterministic failure/entry storage and MUST NOT be treated as an
+implicit substitute for successful callback initialization.
+
+The callback MUST treat Mach and the supplied aerodynamic-angle record as
+read-only. It MUST NOT retain the angle pointer or the output pointer after
+return.
+
+EB3.5 does not claim that this interface is the only aerodynamic-model
+interface BBTC may ever expose. A later scientifically justified EB7 model may
+introduce a richer aerodynamic-input boundary if Mach plus EB3.2 angles are
+insufficient.
+
+The EB3.5 provider MUST NOT silently receive projectile position, time,
+orientation, environment-provider handles, integrator state, or Cubes of Honor
+objects through additional explicit callback parameters.
+
+Static projectile/model data MAY be reached through the borrowed context.
+
+
+### 62.4 Provider descriptor and ownership
+
+The exact provider descriptor types are:
+
+```c
+typedef struct bbtc_eb_aerodynamic_coefficient_provider_float_t
+{
+    bbtc_eb_aerodynamic_coefficient_provider_float_fn evaluate;
+    const void* context;
+}
+bbtc_eb_aerodynamic_coefficient_provider_float_t;
+
+typedef struct bbtc_eb_aerodynamic_coefficient_provider_double_t
+{
+    bbtc_eb_aerodynamic_coefficient_provider_double_fn evaluate;
+    const void* context;
+}
+bbtc_eb_aerodynamic_coefficient_provider_double_t;
+
+typedef struct bbtc_eb_aerodynamic_coefficient_provider_long_double_t
+{
+    bbtc_eb_aerodynamic_coefficient_provider_long_double_fn evaluate;
+    const void* context;
+}
+bbtc_eb_aerodynamic_coefficient_provider_long_double_t;
+```
+
+The declaration order `evaluate`, then `context`, is frozen.
+
+`evaluate` is the matching native callback.
+
+`context` is a borrowed `const void*` and MAY be null when permitted by the
+callback implementation.
+
+BBTC MUST NOT allocate, free, clone, retain, mutate, or interpret provider
+context storage.
+
+The caller is responsible for keeping provider context alive and semantically
+immutable for every evaluation that may use it.
+
+Provider callbacks MUST be reentrant with respect to BBTC-owned state and MUST
+NOT require monotonic invocation order or one invocation per integration step.
+
+
+### 62.5 Coefficient-provider dispatch
+
+EB3.5 introduces these exact dispatch entry points:
+
+```c
+bbtc_status_e
+bbtc_eb_aerodynamic_coefficient_provider_evaluate_float(
+    const bbtc_eb_aerodynamic_coefficient_provider_float_t* provider,
+    float mach_number,
+    const bbtc_eb_aerodynamic_angles_float_t* aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_float_t* out_result
+);
+
+bbtc_status_e
+bbtc_eb_aerodynamic_coefficient_provider_evaluate_double(
+    const bbtc_eb_aerodynamic_coefficient_provider_double_t* provider,
+    double mach_number,
+    const bbtc_eb_aerodynamic_angles_double_t* aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_double_t* out_result
+);
+
+bbtc_status_e
+bbtc_eb_aerodynamic_coefficient_provider_evaluate_long_double(
+    const bbtc_eb_aerodynamic_coefficient_provider_long_double_t* provider,
+    long double mach_number,
+    const bbtc_eb_aerodynamic_angles_long_double_t* aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_long_double_t* out_result
+);
+```
+
+Dispatch owns common request validation and callback-output validation.
+
+For a nonnull output, every failure MUST leave the complete result at exact
+zero, including:
+
+```text
+coefficients = all positive zero
+applicability_flags = BBTC_APPLICABILITY_NONE_REPORTED
+```
+
+A successful callback result may contain any combination of applicability bits
+defined by the BBTC build performing dispatch. Bits that are not defined
+`bbtc_applicability_flag_e` values in that build are invalid provider output.
+Dispatch MUST NOT silently discard, reinterpret, or normalize applicability
+bits.
+
+For angle-domain validation, each scalar family MUST construct its endpoint
+values with matching-family operations equivalent to those already used by
+EB3.3:
+
+```text
+pi      = abs(atan2(+0, -1))
+half_pi = atan2(+1, +0)
+```
+
+The float family uses only float operations, the double family only double
+operations, and the long-double family only long-double operations.
+
+Dispatch MUST NOT depend on `M_PI`, another nonstandard mathematical constant,
+a decimal constant rounded through another scalar family, or cross-family
+conversion to establish the accepted alpha/beta endpoints.
+
+Dispatch uses this exact deterministic order:
+
+1. null output -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. otherwise establish the exact-zero failure result;
+3. null provider, callback, or aerodynamic-angle pointer ->
+   `BBTC_STATUS_INVALID_ARGUMENT`;
+4. any NaN among Mach, alpha, or beta -> `BBTC_STATUS_NAN_INPUT`;
+5. otherwise any infinity among those values ->
+   `BBTC_STATUS_NONFINITE_INPUT`;
+6. negative Mach -> `BBTC_STATUS_OUTSIDE_DOMAIN`;
+7. alpha outside `[-pi, +pi]` -> `BBTC_STATUS_OUTSIDE_DOMAIN`;
+8. beta outside `[-pi/2, +pi/2]` -> `BBTC_STATUS_OUTSIDE_DOMAIN`;
+9. invoke the callback exactly once with the provider result already in its
+   exact all-zero entry state;
+10. callback failure -> restore exact-zero output and propagate the callback
+    status unchanged;
+11. callback success with any NaN coefficient ->
+    exact-zero output and `BBTC_STATUS_NAN_INPUT`;
+12. otherwise callback success with any infinite coefficient ->
+    exact-zero output and `BBTC_STATUS_NONFINITE_INPUT`;
+13. otherwise, if `applicability_flags` contains any bit not defined by
+    `bbtc_applicability_flag_e` in the current BBTC build, restore exact-zero
+    output and return `BBTC_STATUS_OUTSIDE_DOMAIN`;
+14. otherwise preserve the complete coefficient result and return success.
+
+Finite signed coefficient values remain unrestricted, exactly as in EB3.3.
+
+The dispatcher MUST NOT reinterpret coefficient signs or impose a model-specific
+passive-drag/stability law.
+
+
+### 62.6 Basic EB3.3 model provider adapter
+
+The sealed EB3.3 basic aerodynamic model MUST be usable through the new
+coefficient-provider abstraction without caller-written adapter code.
+
+EB3.5 introduces:
+
+```text
+include/bbtc/external_ballistics/basic_aerodynamic_model_provider.h
+```
+
+with these exact binding functions:
+
+```c
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_provider_bind_float(
+    const bbtc_eb_basic_aerodynamic_model_float_t* model,
+    bbtc_eb_aerodynamic_coefficient_provider_float_t* out_provider
+);
+
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_provider_bind_double(
+    const bbtc_eb_basic_aerodynamic_model_double_t* model,
+    bbtc_eb_aerodynamic_coefficient_provider_double_t* out_provider
+);
+
+bbtc_status_e
+bbtc_eb_basic_aerodynamic_model_provider_bind_long_double(
+    const bbtc_eb_basic_aerodynamic_model_long_double_t* model,
+    bbtc_eb_aerodynamic_coefficient_provider_long_double_t* out_provider
+);
+```
+
+Binding uses the following fail-closed behavior:
+
+1. null `out_provider` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. otherwise establish an all-null provider descriptor;
+3. null `model` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+4. validate the supplied sealed EB3.3 model;
+5. propagate model-validation failure unchanged while preserving the all-null
+   provider descriptor; and
+6. otherwise bind the validated model and return success.
+
+On success:
+
+```text
+out_provider->evaluate = matching BBTC basic-model adapter callback
+out_provider->context  = model
+```
+
+The model is borrowed.
+
+The caller MUST keep the model alive and semantically immutable while the
+provider may be evaluated.
+
+The adapter callback MUST call the sealed EB3.3 basic evaluator and translate:
+
+```text
+bbtc_eb_basic_aerodynamic_result_*_t
+```
+
+into the general EB3.5 provider result without changing coefficients or
+applicability bits.
+
+
+### 62.7 Full inertial aerodynamic provider configuration
+
+EB3.5 introduces:
+
+```text
+include/bbtc/external_ballistics/inertial_aerodynamic_provider.h
+```
+
+with these exact configuration records:
+
+```c
+typedef struct bbtc_eb_inertial_aerodynamic_provider_config_float_t
+{
+    bbtc_eb_projectile_properties_float_t projectile;
+    bbtc_eb_force_moment_float_t constant_force_moment;
+    bbtc_eb_reference_frame_provider_float_t reference_frame_provider;
+    bbtc_eb_environment_provider_float_t environment_provider;
+    bbtc_eb_aerodynamic_coefficient_provider_float_t
+        aerodynamic_coefficient_provider;
+}
+bbtc_eb_inertial_aerodynamic_provider_config_float_t;
+
+typedef struct bbtc_eb_inertial_aerodynamic_provider_config_double_t
+{
+    bbtc_eb_projectile_properties_double_t projectile;
+    bbtc_eb_force_moment_double_t constant_force_moment;
+    bbtc_eb_reference_frame_provider_double_t reference_frame_provider;
+    bbtc_eb_environment_provider_double_t environment_provider;
+    bbtc_eb_aerodynamic_coefficient_provider_double_t
+        aerodynamic_coefficient_provider;
+}
+bbtc_eb_inertial_aerodynamic_provider_config_double_t;
+
+typedef struct bbtc_eb_inertial_aerodynamic_provider_config_long_double_t
+{
+    bbtc_eb_projectile_properties_long_double_t projectile;
+    bbtc_eb_force_moment_long_double_t constant_force_moment;
+    bbtc_eb_reference_frame_provider_long_double_t reference_frame_provider;
+    bbtc_eb_environment_provider_long_double_t environment_provider;
+    bbtc_eb_aerodynamic_coefficient_provider_long_double_t
+        aerodynamic_coefficient_provider;
+}
+bbtc_eb_inertial_aerodynamic_provider_config_long_double_t;
+```
+
+The exact declaration order is:
+
+```text
+projectile
+constant_force_moment
+reference_frame_provider
+environment_provider
+aerodynamic_coefficient_provider
+```
+
+`projectile` is stored by value.
+
+`constant_force_moment` is stored by value.
+
+The B7, B5, and aerodynamic-coefficient provider descriptors are stored by
+value while their nested contexts remain borrowed.
+
+The configuration owns no allocation and no provider context.
+
+Configuration validation is exposed through these exact functions:
+
+```c
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_provider_config_validate_float(
+    const bbtc_eb_inertial_aerodynamic_provider_config_float_t* config
+);
+
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_provider_config_validate_double(
+    const bbtc_eb_inertial_aerodynamic_provider_config_double_t* config
+);
+
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_provider_config_validate_long_double(
+    const bbtc_eb_inertial_aerodynamic_provider_config_long_double_t* config
+);
+```
+
+Configuration validation MUST NOT invoke any provider callback.
+
+Validation uses this exact order:
+
+1. null config -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. B3 projectile properties;
+3. B8 constant force/moment;
+4. nonnull B7 callback;
+5. nonnull B5 callback;
+6. nonnull aerodynamic-coefficient callback;
+7. otherwise success.
+
+A null nested context remains valid.
+
+
+### 62.8 Direct composition result and applicability metadata
+
+EB3.5 introduces these exact direct result records:
+
+```c
+typedef struct bbtc_eb_inertial_aerodynamic_result_float_t
+{
+    bbtc_eb_rigid_body_state_derivative_float_t derivative;
+    bbtc_applicability_flags_t applicability_flags;
+}
+bbtc_eb_inertial_aerodynamic_result_float_t;
+
+typedef struct bbtc_eb_inertial_aerodynamic_result_double_t
+{
+    bbtc_eb_rigid_body_state_derivative_double_t derivative;
+    bbtc_applicability_flags_t applicability_flags;
+}
+bbtc_eb_inertial_aerodynamic_result_double_t;
+
+typedef struct bbtc_eb_inertial_aerodynamic_result_long_double_t
+{
+    bbtc_eb_rigid_body_state_derivative_long_double_t derivative;
+    bbtc_applicability_flags_t applicability_flags;
+}
+bbtc_eb_inertial_aerodynamic_result_long_double_t;
+```
+
+The declaration order `derivative`, then `applicability_flags`, is frozen.
+
+`derivative` is the matching sealed B9 rigid-body state derivative.
+
+`applicability_flags` contains applicability metadata produced by the
+aerodynamic coefficient provider for that evaluation.
+
+A nonnull direct result MUST be exact zero after any failure.
+
+The direct result exists because applicability metadata is not part of the
+generic B10 state-derivative-provider interface.
+
+
+### 62.9 Direct evaluator
+
+EB3.5 introduces these exact direct evaluator entry points:
+
+```c
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_evaluate_float(
+    const bbtc_eb_inertial_aerodynamic_provider_config_float_t* config,
+    const bbtc_eb_rigid_body_state_float_t* state,
+    bbtc_eb_inertial_aerodynamic_result_float_t* out_result
+);
+
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_evaluate_double(
+    const bbtc_eb_inertial_aerodynamic_provider_config_double_t* config,
+    const bbtc_eb_rigid_body_state_double_t* state,
+    bbtc_eb_inertial_aerodynamic_result_double_t* out_result
+);
+
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_evaluate_long_double(
+    const bbtc_eb_inertial_aerodynamic_provider_config_long_double_t* config,
+    const bbtc_eb_rigid_body_state_long_double_t* state,
+    bbtc_eb_inertial_aerodynamic_result_long_double_t* out_result
+);
+```
+
+The direct evaluator MUST be fail-closed and transactional.
+
+Its exact validation/evaluation sequence is:
+
+1. null output -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. otherwise establish exact-zero output;
+3. null config or state -> `BBTC_STATUS_INVALID_ARGUMENT`;
+4. validate B2 state;
+5. validate EB3.5 configuration;
+6. sample B7 exactly once;
+7. propagate B7 failure unchanged;
+8. reject a non-inertial B7 sample with
+   `BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION`;
+9. sample B5 exactly once;
+10. propagate B5 failure unchanged;
+11. evaluate EB2.1 relative air;
+12. propagate EB2.1 failure unchanged;
+13. apply the structural zero-aerodynamic-load rule from section 62.10;
+14. otherwise evaluate EB3.1 body-relative air;
+15. evaluate EB3.2 aerodynamic angles;
+16. evaluate the configured aerodynamic-coefficient provider;
+17. evaluate EB3.4 force/moment;
+18. compose aerodynamic and constant B8 force/moment;
+19. reject any nonfinite composed B8 component as
+    `BBTC_STATUS_NUMERICAL_FAILURE`;
+20. evaluate EB1.1 inertial rigid-body derivative;
+21. copy the aerodynamic provider's applicability flags;
+22. commit the complete direct result once; and
+23. return success.
+
+Every downstream stage is invoked only after every earlier required stage
+returns success.
+
+
+### 62.10 Mandatory structural zero-aerodynamic-load fast path
+
+After successful B5 sampling and EB2.1 evaluation, EB3.5 MUST take the
+zero-aerodynamic-load fast path when either:
+
+```text
+environment.air_density_kg_per_m3 == 0
+```
+
+or:
+
+```text
+relative_air.projectile_relative_to_air_speed_m_per_s == 0
+```
+
+Positive and negative zero are equivalent for these comparisons.
+
+These cases represent a structurally absent aerodynamic load:
+
+- zero density is aerodynamic vacuum; and
+- zero projectile-relative-air speed has no aerodynamic flow direction and
+  produces no dynamic pressure.
+
+The zero-load path MUST NOT invoke:
+
+```text
+EB3.1 body-relative-air evaluation
+EB3.2 aerodynamic-angle evaluation
+the aerodynamic-coefficient provider
+EB3.4 force/moment evaluation
+```
+
+This is deliberate. In particular, exact zero relative speed MUST NOT be sent
+to EB3.2, where aerodynamic angle is mathematically undefined.
+
+The fast-path condition MUST NOT be based solely on:
+
+```text
+relative_air.dynamic_pressure_pa == 0
+```
+
+because EB2.1 may successfully produce a native zero dynamic pressure through
+unavoidable floating-point underflow even when both air density and relative
+speed are strictly positive.
+
+When density and relative speed are both strictly positive, EB3.5 MUST continue
+through EB3.1, EB3.2, and the aerodynamic-coefficient provider even if the
+stored EB2.1 dynamic pressure is zero. This preserves model diagnostics and
+applicability metadata for a physically nonzero flow. EB3.4 then receives the
+stored zero dynamic pressure and applies its already frozen exact-zero load
+semantics.
+
+The structural zero-load rule does not broaden the mathematical domain of
+EB3.2. In particular, after EB3.1, a nonzero pure-lateral body-relative-air
+vector with zero body-X and body-Z components remains outside the frozen EB3.2
+angle domain because angle of attack is undefined. EB3.5 MUST propagate that
+EB3.2 failure unchanged and MUST NOT invent, canonicalize, or infer an angle of
+attack merely to continue coefficient evaluation.
+
+On the structural zero-load fast path:
+
+```text
+aerodynamic force/moment = exact all-positive zero
+applicability_flags = BBTC_APPLICABILITY_NONE_REPORTED
+```
+
+because no aerodynamic model was evaluated.
+
+EB3.5 MUST still:
+
+- validate state and configuration;
+- sample and validate B7;
+- enforce the inertial-frame restriction;
+- sample and validate B5;
+- successfully evaluate EB2.1;
+- retain the configured constant B8 force/moment;
+- apply B6 gravitational acceleration through EB1.1; and
+- produce the ordinary rigid-body derivative.
+
+The structural zero-load path MUST NOT bypass failures that occur before EB2.1
+has successfully established the density and relative-speed conditions above.
+
+
+### 62.11 Force/moment composition
+
+On every path that does not take the structural zero-aerodynamic-load fast
+path, EB3.5 invokes EB3.4 after successful coefficient-provider evaluation.
+
+This includes the finite underflow case in which density and relative-air speed
+are both strictly positive but the stored EB2.1 dynamic pressure is zero.
+EB3.4 remains authoritative for that zero-pressure dimensionalization and
+returns its already frozen exact-zero aerodynamic B8 load.
+
+EB3.5 then composes the EB3.4 aerodynamic B8 load with:
+
+```text
+config.constant_force_moment
+```
+
+component by component.
+
+Force components are added in active-reference axes.
+
+Moment components are added in canonical body axes about the center of mass.
+
+No coordinate transformation is performed during this addition because both B8
+inputs already obey the same frozen frame semantics.
+
+If an addition of otherwise finite components produces a nonfinite value, the
+direct evaluator returns:
+
+```text
+BBTC_STATUS_NUMERICAL_FAILURE
+```
+
+with exact-zero direct output.
+
+EB3.5 MUST NOT introduce gravity as B8 force.
+
+Gravity remains a B6 acceleration consumed once by EB1.1.
+
+
+### 62.12 B10 provider binding
+
+EB3.5 introduces these exact B10 binding functions:
+
+```c
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_provider_bind_float(
+    const bbtc_eb_inertial_aerodynamic_provider_config_float_t* config,
+    bbtc_eb_state_derivative_provider_float_t* out_provider
+);
+
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_provider_bind_double(
+    const bbtc_eb_inertial_aerodynamic_provider_config_double_t* config,
+    bbtc_eb_state_derivative_provider_double_t* out_provider
+);
+
+bbtc_status_e
+bbtc_eb_inertial_aerodynamic_provider_bind_long_double(
+    const bbtc_eb_inertial_aerodynamic_provider_config_long_double_t* config,
+    bbtc_eb_state_derivative_provider_long_double_t* out_provider
+);
+```
+
+On success the returned ordinary B10 provider uses:
+
+```text
+evaluate = matching EB3.5 adapter callback
+context  = config
+```
+
+The configuration is borrowed.
+
+Binding uses the following fail-closed behavior:
+
+1. null `out_provider` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. otherwise establish an all-null B10 provider descriptor;
+3. null `config` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+4. validate the EB3.5 configuration without invoking providers;
+5. propagate configuration-validation failure unchanged while preserving the
+   all-null provider descriptor; and
+6. otherwise bind the exact configuration pointer and return success.
+
+The B10 adapter MUST evaluate the same physical path as the direct EB3.5
+evaluator.
+
+Because B10 has no applicability-output field, the adapter intentionally
+discards the per-evaluation applicability mask after derivative evaluation.
+
+It MUST NOT store a "last applicability result", accumulate flags through
+mutable hidden state, mutate provider context, or depend on callback order.
+
+This preserves B10 reentrancy and compatibility with multi-stage integrators.
+
+A later trajectory/reporting layer MAY provide an explicit mechanism for
+accumulating applicability metadata across accepted trajectory states.
+
+
+### 62.12.1 Public-file and implementation allocation
+
+The EB3.5 public and production file allocation is frozen as:
+
+```text
+include/bbtc/external_ballistics/aerodynamic_coefficient_provider.h
+src/external/aerodynamic_coefficient_provider.c
+
+include/bbtc/external_ballistics/basic_aerodynamic_model_provider.h
+src/external/basic_aerodynamic_model_provider.c
+
+include/bbtc/external_ballistics/inertial_aerodynamic_provider.h
+src/external/inertial_aerodynamic_provider.c
+```
+
+`include/bbtc/external_ballistics.h` MUST expose all three EB3.5 public headers.
+
+No EB3.5 public declaration defined by this contract may be hidden solely in a
+private header.
+
+The ordinary build system and test build system MUST register all required
+production sources and dedicated EB3.5 tests without changing the semantics of
+already sealed milestones.
+
+
+### 62.13 Native precision requirements
+
+Every EB3.5 scalar family remains native and independent.
+
+The float composition path MUST NOT route through double.
+
+The double composition path MUST NOT route through float or long double.
+
+The long-double composition path MUST NOT route through double.
+
+This applies to:
+
+- Mach and aerodynamic-angle validation;
+- callback request and result storage;
+- EB2.1, EB3.1, EB3.2, EB3.3-adapter, and EB3.4 evaluation;
+- force/moment composition;
+- rigid-body derivative evaluation; and
+- generated finite-value checks.
+
+Applicability masks remain `bbtc_applicability_flags_t` in every precision
+family.
+
+
+### 62.14 Determinism, reentrancy, and call-order behavior
+
+EB3.5 MUST introduce no mutable global production state.
+
+Provider configuration and nested provider context are caller-owned and
+borrowed.
+
+BBTC MUST NOT retain pointers to transient state or intermediate stack records
+after an evaluation returns.
+
+Repeated evaluation of the same explicit state/configuration against
+deterministic provider contexts MUST not depend on previous BBTC evaluations.
+
+EB3.5 callbacks MUST tolerate invocation from multi-stage integrators, including
+repeated or out-of-order candidate states.
+
+No callback may assume one call per accepted integration step.
+
+
+### 62.14.1 Input/output storage independence
+
+Unless an upstream sealed API explicitly documents alias support, EB3.5 does
+not add aliasing between unlike public records.
+
+For EB3.5 entry points, caller-owned output storage MUST NOT overlap the
+provider descriptor, model, configuration, rigid-body state, aerodynamic-angle
+record, or other explicit input object supplied to that same call.
+
+Likewise, caller-owned provider context used during an invocation MUST NOT rely
+on storage that is overwritten through an EB3.5 output object during that
+invocation.
+
+This restriction allows fail-closed output clearing to occur before later
+validation without silently mutating an unlike input record.
+
+The rule does not remove aliasing guarantees already explicitly frozen by an
+upstream primitive such as EB3.1.
+
+
+### 62.15 Required validation coverage
+
+EB3.5 tests MUST cover all three native scalar families and at least:
+
+- exact coefficient-provider callback signatures and descriptor fields;
+- exact result-record and configuration-record declaration order;
+- exact public function prototypes and public-header exposure;
+- null coefficient-provider context being permitted;
+- unsupported overlapping unlike input/output storage being outside the EB3.5
+  contract;
+- provider dispatch null-pointer behavior;
+- provider dispatch NaN-before-infinity precedence;
+- negative Mach rejection;
+- alpha and beta domain rejection;
+- callback invocation exactly once for a valid request;
+- callback failure propagation;
+- callback-produced NaN and infinity coefficient rejection;
+- rejection of undefined applicability bits in successful callback output;
+- exact preservation of every defined applicability-bit combination;
+- transactional exact-zero provider failure output;
+- callback entry observing exact-zero result storage;
+- successful callbacks being required to initialize the complete result;
+- basic EB3.3 model provider binding;
+- basic-model binding null-output, null-model, and fail-closed descriptor
+  behavior;
+- exact preservation of basic-model coefficients;
+- exact preservation of basic-model applicability flags;
+- full configuration validation without callback invocation;
+- exact B7-before-B5 sampling order;
+- non-inertial B7 rejection before B5 invocation;
+- B7 and B5 failure propagation;
+- EB2.1 failure propagation;
+- nonzero pure-lateral body-relative-air flow propagating the frozen EB3.2
+  outside-domain result without inventing an angle of attack;
+- structural zero-load fast path from exact zero relative speed;
+- structural zero-load fast path from zero-density aerodynamic vacuum with
+  nonzero relative-air velocity;
+- zero-relative-speed success even though direct EB3.2 evaluation of that zero
+  vector would be outside the aerodynamic-angle domain;
+- proof through callback counting that the coefficient provider is not invoked
+  on either structural zero-load fast path;
+- positive density plus positive relative speed with EB2.1 dynamic-pressure
+  underflow to zero continuing through coefficient evaluation;
+- applicability metadata remaining observable in that underflow case;
+- exact-zero aerodynamic load after EB3.4 in that underflow case;
+- exact-zero aerodynamic load on the structural zero-load path;
+- constant B8 force/moment remaining active on that path;
+- B6 gravitational acceleration remaining active on that path;
+- applicability flags being zero when the coefficient provider is skipped;
+- nonzero-flow EB3.1/EB3.2/provider/EB3.4 composition;
+- exact body-to-reference aerodynamic force behavior inherited through EB3.4;
+- aerodynamic moment remaining in body axes;
+- constant plus aerodynamic force composition;
+- constant plus aerodynamic moment composition;
+- composed force overflow producing numerical failure;
+- composed moment overflow producing numerical failure;
+- provider applicability propagation through the direct result;
+- direct-evaluator transactional failure behavior;
+- B10 binding null-output, null-config, invalid-config, and fail-closed
+  descriptor behavior;
+- B10 binding to the exact configuration pointer;
+- B10 derivative equality with the direct evaluator's derivative;
+- proof that B10 evaluation introduces no mutable applicability accumulator;
+- caller state/config/model immutability;
+- native float, double, and long-double runtime paths;
+- C++ public-header compatibility;
+- independent consumer linkage/runtime coverage; and
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remaining green.
+
+
+### 62.16 Deliberately deferred behavior
+
+EB3.5 does NOT define or implement:
+
+- Mach-dependent drag tables;
+- G1/G7 reference functions;
+- ballistic-coefficient conversion;
+- Reynolds-number-dependent aerodynamic models;
+- a richer EB7 flow-condition provider boundary;
+- center-of-pressure location;
+- force application away from the center of mass;
+- additional lever-arm torque;
+- Magnus force;
+- spin damping;
+- yaw of repose;
+- gyroscopic-stability models beyond the already frozen rigid-body equations;
+- Coriolis acceleration;
+- centrifugal acceleration;
+- Euler acceleration;
+- Earth rotation;
+- atmospheric altitude profiles;
+- adaptive integration;
+- collision behavior;
+- gameplay policy; or
+- Cubes of Honor adapter code.
+
+Those remain later independently reviewed milestones.
+
+
+## 63. Acceptance criteria for EB3.5
+
+EB3.5 is contract-ready for implementation only when:
+
+- contract version 0.11.0 has been adversarially reviewed and changed from
+  `Draft` to `Accepted` before production implementation is committed;
+- EB3.4 remains sealed at implementation commit
+  `31e9b3d67df44864fe6358f12fa2437d53d8fd89`;
+- the coefficient-provider result, callback, descriptor, exact public
+  prototypes, callback-success initialization rule, applicability-mask validity
+  rule, and dispatch semantics are frozen;
+- provider context ownership remains borrowed and explicit;
+- the sealed EB3.3 basic model has a BBTC-owned adapter into the provider
+  abstraction;
+- model applicability remains separate from `bbtc_status_e`;
+- the direct EB3.5 result preserves per-evaluation applicability metadata;
+- the ordinary B10 adapter remains stateless and does not hide mutable
+  applicability accumulation;
+- configuration member types and declaration order are frozen;
+- configuration owns values/descriptors by value while nested contexts remain
+  borrowed;
+- configuration validation invokes no provider callback;
+- B7 sampling occurs before B5 sampling;
+- EB3.5 remains restricted to inertial reference frames;
+- EB2.1 remains the sole EB3.5 source of relative-air speed, Mach, and dynamic
+  pressure;
+- exact zero density or exact zero relative-air speed bypasses EB3.1, EB3.2,
+  coefficient-provider, and EB3.4 evaluation;
+- a zero stored dynamic pressure caused only by native underflow with positive
+  density and positive relative speed does NOT trigger that structural
+  fast path;
+- structural zero aerodynamic load still preserves constant force/moment and
+  B6 gravity;
+- every flow with positive density and positive relative-air speed follows
+  the sealed EB3.1 through EB3.4 stages unless an earlier sealed stage returns
+  failure, including when stored dynamic pressure has underflowed to zero;
+- nonzero pure-lateral flow preserves the frozen EB3.2 outside-domain behavior
+  rather than introducing an EB3.5-specific angle convention;
+- aerodynamic and constant B8 forces are combined only in reference axes;
+- aerodynamic and constant B8 moments are combined only in body axes;
+- gravity is not duplicated through B8;
+- generated nonfinite composed loads fail transactionally;
+- all three scalar families remain native and independent;
+- the three EB3.5 public headers, three production source files, umbrella-header
+  exposure, and build registration are frozen;
+- EB3.5 introduces no new unlike-record alias guarantee;
+- C, C++, and independent-consumer coverage remains required;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required;
+- EB3.6 remains responsible for independent propagation/invariant validation;
+  and
+- EB4 through EB7 remain responsible for spin/gyroscopic, atmosphere/wind,
+  rotating-frame, and high-fidelity aerodynamic work.
