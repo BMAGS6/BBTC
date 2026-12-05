@@ -1845,6 +1845,299 @@ check_propellant_source_rate_contract(void)
 
 
 /**
+ * @brief Simple EB3.5 coefficient callback for the independent consumer.
+ *
+ * @details
+ * The callback deliberately uses exact binary values so the consumer fixture
+ * verifies public callback types, descriptor visibility, static-library
+ * linkage, applicability propagation, and generic dispatch without importing
+ * private BBTC headers or model-specific implementation details.
+ */
+static bbtc_status_e
+consumer_aerodynamic_coefficient_provider(
+    const void* const context,
+    const double mach_number,
+    const bbtc_eb_aerodynamic_angles_double_t* const aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_double_t* const out_result
+)
+{
+    (void)context;
+
+    /*
+     * Explicitly initialize the complete successful result. Downstream users
+     * must not rely on the dispatcher's zero-entry state for omitted fields.
+     */
+    out_result->coefficients.force_x_coefficient = -mach_number;
+    out_result->coefficients.force_y_coefficient =
+        -aerodynamic_angles->sideslip_angle_rad;
+    out_result->coefficients.force_z_coefficient = 0.0;
+    out_result->coefficients.roll_moment_coefficient = 0.0;
+    out_result->coefficients.pitch_moment_coefficient = 0.0;
+    out_result->coefficients.yaw_moment_coefficient = 0.0;
+    out_result->applicability_flags =
+        BBTC_APPLICABILITY_OUTSIDE_CALIBRATION_DOMAIN;
+
+    return BBTC_STATUS_SUCCESS;
+}
+
+
+/**
+ * @brief Verifies EB3.5 generic coefficient-provider dispatch from a consumer.
+ *
+ * @return `EXIT_SUCCESS` when the public provider boundary is visible, linked,
+ *         and preserves callback output; otherwise `EXIT_FAILURE`.
+ */
+static int
+check_external_ballistics_aerodynamic_coefficient_provider_contract(void)
+{
+    const bbtc_eb_aerodynamic_coefficient_provider_double_t provider =
+    {
+        .evaluate = consumer_aerodynamic_coefficient_provider,
+        .context = NULL
+    };
+
+    const bbtc_eb_aerodynamic_angles_double_t angles =
+    {
+        .angle_of_attack_rad = 0.25,
+        .sideslip_angle_rad = 0.5
+    };
+
+    bbtc_eb_aerodynamic_coefficient_result_double_t result = {0};
+
+    if (bbtc_eb_aerodynamic_coefficient_provider_evaluate_double(
+            &provider,
+            2.0,
+            &angles,
+            &result
+        ) != BBTC_STATUS_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    return result.coefficients.force_x_coefficient == -2.0
+        && result.coefficients.force_y_coefficient == -0.5
+        && result.applicability_flags
+            == BBTC_APPLICABILITY_OUTSIDE_CALIBRATION_DOMAIN
+            ? EXIT_SUCCESS
+            : EXIT_FAILURE;
+}
+
+
+/**
+ * @brief Verify the public EB3.3-to-EB3.5 provider adapter from a consumer.
+ *
+ * @details
+ * This proves that the adapter header is publicly installed/exposed, binding
+ * preserves the borrowed model pointer, and evaluation works without private
+ * BBTC implementation headers.
+ */
+static int
+check_external_ballistics_basic_aerodynamic_model_provider_contract(void)
+{
+    const bbtc_eb_basic_aerodynamic_model_double_t model =
+    {
+        .zero_incidence_axial_force_coefficient = -0.25,
+        .backward_minus_forward_axial_force_coefficient = -0.75,
+        .transverse_force_slope_per_rad = 2.0,
+        .transverse_moment_slope_per_rad = -0.5,
+        .minimum_calibrated_mach = 0.0,
+        .maximum_calibrated_mach = 3.0,
+        .maximum_calibrated_incidence_rad = 1.0
+    };
+
+    bbtc_eb_aerodynamic_coefficient_provider_double_t provider = {0};
+
+    if (bbtc_eb_basic_aerodynamic_model_provider_bind_double(
+            &model,
+            &provider
+        ) != BBTC_STATUS_SUCCESS
+        || provider.evaluate == NULL
+        || provider.context != &model)
+    {
+        return EXIT_FAILURE;
+    }
+
+    const bbtc_eb_aerodynamic_angles_double_t angles = {0};
+    bbtc_eb_aerodynamic_coefficient_result_double_t result = {0};
+
+    if (bbtc_eb_aerodynamic_coefficient_provider_evaluate_double(
+            &provider,
+            1.0,
+            &angles,
+            &result
+        ) != BBTC_STATUS_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    return result.coefficients.force_x_coefficient == -0.25
+        && result.coefficients.force_y_coefficient == 0.0
+        && result.coefficients.force_z_coefficient == 0.0
+        && result.coefficients.roll_moment_coefficient == 0.0
+        && result.coefficients.pitch_moment_coefficient == 0.0
+        && result.coefficients.yaw_moment_coefficient == 0.0
+        && result.applicability_flags == BBTC_APPLICABILITY_NONE_REPORTED
+            ? EXIT_SUCCESS
+            : EXIT_FAILURE;
+}
+
+
+/**
+ * @brief Consumer-side inertial reference-frame fixture for EB3.5.
+ */
+static bbtc_status_e
+consumer_inertial_aerodynamic_reference_frame(
+    const void* const context,
+    const bbtc_eb_vec3_double_t* const position,
+    const double time_s,
+    bbtc_eb_reference_frame_sample_double_t* const out_sample
+)
+{
+    (void)context;
+    (void)position;
+    (void)time_s;
+
+    *out_sample = (bbtc_eb_reference_frame_sample_double_t){0};
+    return BBTC_STATUS_SUCCESS;
+}
+
+
+/**
+ * @brief Consumer-side atmosphere fixture for EB3.5.
+ */
+static bbtc_status_e
+consumer_inertial_aerodynamic_environment(
+    const void* const context,
+    const bbtc_eb_vec3_double_t* const position,
+    const double time_s,
+    bbtc_eb_environment_sample_double_t* const out_sample
+)
+{
+    (void)context;
+    (void)position;
+    (void)time_s;
+
+    *out_sample = (bbtc_eb_environment_sample_double_t){0};
+    out_sample->temperature_k = 300.0;
+    out_sample->air_density_kg_per_m3 = 1.0;
+    out_sample->speed_of_sound_m_per_s = 1.0;
+
+    return BBTC_STATUS_SUCCESS;
+}
+
+
+/**
+ * @brief Exercise complete EB3.5 composition as an independent consumer.
+ */
+static int
+check_external_ballistics_inertial_aerodynamic_provider_contract(void)
+{
+    const bbtc_eb_basic_aerodynamic_model_double_t model =
+    {
+        .zero_incidence_axial_force_coefficient = -0.5,
+        .backward_minus_forward_axial_force_coefficient = 0.0,
+        .transverse_force_slope_per_rad = 0.0,
+        .transverse_moment_slope_per_rad = 0.0,
+        .minimum_calibrated_mach = 0.0,
+        .maximum_calibrated_mach = 2.0,
+        .maximum_calibrated_incidence_rad = 1.0
+    };
+
+    bbtc_eb_aerodynamic_coefficient_provider_double_t coefficient_provider =
+        {0};
+
+    if (bbtc_eb_basic_aerodynamic_model_provider_bind_double(
+            &model,
+            &coefficient_provider
+        ) != BBTC_STATUS_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    const bbtc_eb_inertial_aerodynamic_provider_config_double_t config =
+    {
+        .projectile =
+        {
+            .principal_inertia =
+            {
+                .moment_about_x_kg_m2 = 1.0,
+                .moment_about_y_kg_m2 = 1.0,
+                .moment_about_z_kg_m2 = 1.0
+            },
+            .mass_kg = 1.0,
+            .reference_diameter_m = 1.0,
+            .reference_area_m2 = 1.0
+        },
+        .constant_force_moment = {0},
+        .reference_frame_provider =
+        {
+            .sample = consumer_inertial_aerodynamic_reference_frame,
+            .context = NULL
+        },
+        .environment_provider =
+        {
+            .sample = consumer_inertial_aerodynamic_environment,
+            .context = NULL
+        },
+        .aerodynamic_coefficient_provider = coefficient_provider
+    };
+
+    const bbtc_eb_rigid_body_state_double_t state =
+    {
+        .orientation_world_from_body =
+        {
+            .w = 1.0
+        },
+        .velocity_m_per_s =
+        {
+            .x = 1.0
+        }
+    };
+
+    bbtc_eb_inertial_aerodynamic_result_double_t direct = {0};
+
+    if (bbtc_eb_inertial_aerodynamic_evaluate_double(
+            &config,
+            &state,
+            &direct
+        ) != BBTC_STATUS_SUCCESS
+        || direct.derivative.position_derivative_reference_m_per_s.x != 1.0
+        || direct.derivative.velocity_derivative_reference_m_per_s2.x != -0.25
+        || direct.applicability_flags != BBTC_APPLICABILITY_NONE_REPORTED)
+    {
+        return EXIT_FAILURE;
+    }
+
+    bbtc_eb_state_derivative_provider_double_t provider = {0};
+
+    if (bbtc_eb_inertial_aerodynamic_provider_bind_double(
+            &config,
+            &provider
+        ) != BBTC_STATUS_SUCCESS
+        || provider.evaluate == NULL
+        || provider.context != &config)
+    {
+        return EXIT_FAILURE;
+    }
+
+    bbtc_eb_rigid_body_state_derivative_double_t derivative = {0};
+
+    if (bbtc_eb_state_derivative_provider_evaluate_double(
+            &provider,
+            &state,
+            &derivative
+        ) != BBTC_STATUS_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    return derivative.velocity_derivative_reference_m_per_s2.x == -0.25
+        ? EXIT_SUCCESS
+        : EXIT_FAILURE;
+}
+
+
+/**
  * @brief Exercises public BBTC headers and linked diagnostic symbols.
  *
  * @return `EXIT_SUCCESS` when the external consumer contract works; otherwise
@@ -1901,6 +2194,24 @@ int main(void)
         return EXIT_FAILURE;
 
     if (check_external_ballistics_basic_aerodynamic_model_contract()
+        != EXIT_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    if (check_external_ballistics_aerodynamic_coefficient_provider_contract()
+        != EXIT_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    if (check_external_ballistics_basic_aerodynamic_model_provider_contract()
+        != EXIT_SUCCESS)
+    {
+        return EXIT_FAILURE;
+    }
+
+    if (check_external_ballistics_inertial_aerodynamic_provider_contract()
         != EXIT_SUCCESS)
     {
         return EXIT_FAILURE;

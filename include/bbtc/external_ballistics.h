@@ -8,9 +8,12 @@
  * derived-flow evaluation, EB2.2 constant-coefficient drag force, EB2.3
  * inertial constant-drag derivative-provider composition, EB3.1 body-frame
  * relative-air kinematics, EB3.2 aerodynamic-angle kinematics, EB3.3 basic
- * axisymmetric aerodynamic-coefficient evaluation, and EB3.4 dimensional
- * attitude-dependent aerodynamic force/moment construction. Provider
- * composition and non-inertial acceleration remain later checkpoints.
+ * axisymmetric aerodynamic-coefficient evaluation, EB3.4 dimensional
+ * attitude-dependent aerodynamic force/moment construction, the EB3.5
+ * generic aerodynamic-coefficient provider boundary, the BBTC-owned EB3.3
+ * basic-model provider adapter, and EB3.5 full inertial aerodynamic derivative
+ * composition. Non-inertial reference-frame acceleration remains a later
+ * checkpoint.
  */
 
 #ifndef BBTC_EXTERNAL_BALLISTICS_H
@@ -18,13 +21,16 @@
 
 #include <bbtc/external_ballistics/aerodynamic_angles.h>
 #include <bbtc/external_ballistics/aerodynamic_coefficients.h>
+#include <bbtc/external_ballistics/aerodynamic_coefficient_provider.h>
 #include <bbtc/external_ballistics/aerodynamic_force_moment.h>
 #include <bbtc/external_ballistics/basic_aerodynamic_model.h>
+#include <bbtc/external_ballistics/basic_aerodynamic_model_provider.h>
 #include <bbtc/external_ballistics/body_relative_air.h>
 #include <bbtc/external_ballistics/constant_drag.h>
 #include <bbtc/external_ballistics/environment.h>
 #include <bbtc/external_ballistics/environment_provider.h>
 #include <bbtc/external_ballistics/force_moment.h>
+#include <bbtc/external_ballistics/inertial_aerodynamic_provider.h>
 #include <bbtc/external_ballistics/inertial_constant_drag_provider.h>
 #include <bbtc/external_ballistics/inertial_vacuum.h>
 #include <bbtc/external_ballistics/inertial_vacuum_provider.h>

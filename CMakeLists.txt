@@ -31,13 +31,16 @@ add_library(
     include/bbtc/external_ballistics.h
     include/bbtc/external_ballistics/aerodynamic_angles.h
     include/bbtc/external_ballistics/aerodynamic_coefficients.h
+    include/bbtc/external_ballistics/aerodynamic_coefficient_provider.h
     include/bbtc/external_ballistics/aerodynamic_force_moment.h
     include/bbtc/external_ballistics/basic_aerodynamic_model.h
+    include/bbtc/external_ballistics/basic_aerodynamic_model_provider.h
     include/bbtc/external_ballistics/body_relative_air.h
     include/bbtc/external_ballistics/constant_drag.h
     include/bbtc/external_ballistics/environment.h
     include/bbtc/external_ballistics/environment_provider.h
     include/bbtc/external_ballistics/force_moment.h
+    include/bbtc/external_ballistics/inertial_aerodynamic_provider.h
     include/bbtc/external_ballistics/inertial_constant_drag_provider.h
     include/bbtc/external_ballistics/inertial_vacuum.h
     include/bbtc/external_ballistics/inertial_vacuum_provider.h
@@ -72,13 +75,16 @@ add_library(
     include/bbtc/status.h
     src/diagnostics.c
     src/external/aerodynamic_angles.c
+    src/external/aerodynamic_coefficient_provider.c
     src/external/aerodynamic_force_moment.c
     src/external/basic_aerodynamic_model.c
+    src/external/basic_aerodynamic_model_provider.c
     src/external/body_relative_air.c
     src/external/constant_drag.c
     src/external/environment.c
     src/external/environment_provider.c
     src/external/force_moment.c
+    src/external/inertial_aerodynamic_provider.c
     src/external/inertial_constant_drag_provider.c
     src/external/inertial_vacuum.c
     src/external/inertial_vacuum_provider.c

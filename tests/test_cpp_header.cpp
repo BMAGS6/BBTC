@@ -71,6 +71,82 @@ static_assert(
 );
 
 static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_aerodynamic_coefficient_result_double_t{}
+                .coefficients
+        ),
+        bbtc_eb_aerodynamic_coefficients_double_t
+    >::value,
+    "EB3.5 coefficient-provider result must expose general coefficients"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_aerodynamic_coefficient_result_double_t{}
+                .applicability_flags
+        ),
+        bbtc_applicability_flags_t
+    >::value,
+    "EB3.5 coefficient-provider result must use the public applicability mask"
+);
+
+static_assert(
+    std::is_same<
+        decltype(
+            bbtc_eb_aerodynamic_coefficient_provider_double_t{}
+                .context
+        ),
+        const void*
+    >::value,
+    "EB3.5 coefficient-provider context must remain borrowed const void storage"
+);
+
+
+using eb_basic_provider_bind_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_basic_aerodynamic_model_double_t*,
+    bbtc_eb_aerodynamic_coefficient_provider_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_basic_aerodynamic_model_provider_bind_double),
+        eb_basic_provider_bind_double_fn
+    >::value,
+    "EB3.5 basic-model provider binding must remain C++ visible"
+);
+
+
+using eb_inertial_aerodynamic_evaluate_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_aerodynamic_provider_config_double_t*,
+    const bbtc_eb_rigid_body_state_double_t*,
+    bbtc_eb_inertial_aerodynamic_result_double_t*
+);
+
+using eb_inertial_aerodynamic_bind_double_fn = bbtc_status_e (*)(
+    const bbtc_eb_inertial_aerodynamic_provider_config_double_t*,
+    bbtc_eb_state_derivative_provider_double_t*
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_inertial_aerodynamic_evaluate_double),
+        eb_inertial_aerodynamic_evaluate_double_fn
+    >::value,
+    "EB3.5 direct inertial aerodynamic API must remain C++ visible"
+);
+
+static_assert(
+    std::is_same<
+        decltype(&bbtc_eb_inertial_aerodynamic_provider_bind_double),
+        eb_inertial_aerodynamic_bind_double_fn
+    >::value,
+    "EB3.5 B10 aerodynamic binding must remain C++ visible"
+);
+
+
+static_assert(
     std::is_same<decltype(bbtc_eb_vec3_float_t{}.x), float>::value,
     "float EB vector must use native float components"
 );
@@ -2257,6 +2333,81 @@ static_assert(
 );
 
 
+/**
+ * @brief Native-double EB3.5 coefficient callback for C++ interoperability.
+ */
+extern "C" bbtc_status_e
+cpp_aerodynamic_coefficient_provider(
+    const void* context,
+    double mach_number,
+    const bbtc_eb_aerodynamic_angles_double_t* aerodynamic_angles,
+    bbtc_eb_aerodynamic_coefficient_result_double_t* out_result
+)
+{
+    (void)context;
+
+    /*
+     * A successful callback explicitly initializes the complete public result;
+     * the dispatcher's zero-entry state is not successful-output shorthand.
+     */
+    out_result->coefficients.force_x_coefficient = -mach_number;
+    out_result->coefficients.force_y_coefficient = 0.0;
+    out_result->coefficients.force_z_coefficient =
+        -aerodynamic_angles->angle_of_attack_rad;
+    out_result->coefficients.roll_moment_coefficient = 0.0;
+    out_result->coefficients.pitch_moment_coefficient = 0.0;
+    out_result->coefficients.yaw_moment_coefficient = 0.0;
+    out_result->applicability_flags =
+        BBTC_APPLICABILITY_OUTSIDE_CALIBRATION_DOMAIN;
+
+    return BBTC_STATUS_SUCCESS;
+}
+
+
+/**
+ * @brief C++ interoperability B7 fixture for the EB3.5 composition API.
+ */
+extern "C" bbtc_status_e
+cpp_inertial_aerodynamic_reference_frame_provider(
+    const void* context,
+    const bbtc_eb_vec3_double_t* position,
+    double time_s,
+    bbtc_eb_reference_frame_sample_double_t* out_sample
+)
+{
+    (void)context;
+    (void)position;
+    (void)time_s;
+
+    *out_sample = bbtc_eb_reference_frame_sample_double_t{};
+    return BBTC_STATUS_SUCCESS;
+}
+
+
+/**
+ * @brief C++ interoperability B5 fixture for the EB3.5 composition API.
+ */
+extern "C" bbtc_status_e
+cpp_inertial_aerodynamic_environment_provider(
+    const void* context,
+    const bbtc_eb_vec3_double_t* position,
+    double time_s,
+    bbtc_eb_environment_sample_double_t* out_sample
+)
+{
+    (void)context;
+    (void)position;
+    (void)time_s;
+
+    *out_sample = bbtc_eb_environment_sample_double_t{};
+    out_sample->temperature_k = 300.0;
+    out_sample->air_density_kg_per_m3 = 1.0;
+    out_sample->speed_of_sound_m_per_s = 1.0;
+
+    return BBTC_STATUS_SUCCESS;
+}
+
+
 extern "C" bbtc_status_e
 cpp_environment_provider(
     const void* context,
@@ -2389,6 +2540,132 @@ int main()
     {
         return 1;
     }
+
+    /*
+     * Exercise the EB3.5 generic coefficient-provider boundary from C++.
+     * The exact callback descriptor and result types must be usable solely
+     * through the public umbrella header.
+     */
+    bbtc_eb_aerodynamic_coefficient_provider_double_t
+        eb_coefficient_provider = {};
+    eb_coefficient_provider.evaluate =
+        cpp_aerodynamic_coefficient_provider;
+    eb_coefficient_provider.context = nullptr;
+
+    bbtc_eb_aerodynamic_angles_double_t eb_coefficient_angles = {};
+    eb_coefficient_angles.angle_of_attack_rad = 0.25;
+
+    bbtc_eb_aerodynamic_coefficient_result_double_t
+        eb_coefficient_result = {};
+
+    if (bbtc_eb_aerodynamic_coefficient_provider_evaluate_double(
+            &eb_coefficient_provider,
+            2.0,
+            &eb_coefficient_angles,
+            &eb_coefficient_result
+        ) != BBTC_STATUS_SUCCESS
+        || eb_coefficient_result.coefficients.force_x_coefficient != -2.0
+        || eb_coefficient_result.coefficients.force_z_coefficient != -0.25
+        || eb_coefficient_result.applicability_flags
+            != BBTC_APPLICABILITY_OUTSIDE_CALIBRATION_DOMAIN)
+    {
+        return 1;
+    }
+
+
+    /*
+     * Exercise the BBTC-owned EB3.3 provider adapter from the C++ umbrella
+     * header. The provider must borrow the exact model pointer.
+     */
+    bbtc_eb_basic_aerodynamic_model_double_t eb_basic_provider_model = {};
+    eb_basic_provider_model.zero_incidence_axial_force_coefficient = -0.25;
+    eb_basic_provider_model.minimum_calibrated_mach = 0.0;
+    eb_basic_provider_model.maximum_calibrated_mach = 3.0;
+    eb_basic_provider_model.maximum_calibrated_incidence_rad = 1.0;
+
+    bbtc_eb_aerodynamic_coefficient_provider_double_t
+        eb_basic_model_provider = {};
+
+    if (bbtc_eb_basic_aerodynamic_model_provider_bind_double(
+            &eb_basic_provider_model,
+            &eb_basic_model_provider
+        ) != BBTC_STATUS_SUCCESS
+        || eb_basic_model_provider.evaluate == nullptr
+        || eb_basic_model_provider.context != &eb_basic_provider_model)
+    {
+        return 1;
+    }
+
+    bbtc_eb_aerodynamic_angles_double_t eb_basic_provider_angles = {};
+    bbtc_eb_aerodynamic_coefficient_result_double_t
+        eb_basic_provider_result = {};
+
+    if (bbtc_eb_aerodynamic_coefficient_provider_evaluate_double(
+            &eb_basic_model_provider,
+            1.0,
+            &eb_basic_provider_angles,
+            &eb_basic_provider_result
+        ) != BBTC_STATUS_SUCCESS
+        || eb_basic_provider_result.coefficients.force_x_coefficient != -0.25)
+    {
+        return 1;
+    }
+
+
+    /*
+     * Exercise full EB3.5 inertial aerodynamic composition through C++.
+     */
+    bbtc_eb_inertial_aerodynamic_provider_config_double_t
+        eb_aerodynamic_config = {};
+
+    eb_aerodynamic_config.projectile.principal_inertia.moment_about_x_kg_m2 =
+        1.0;
+    eb_aerodynamic_config.projectile.principal_inertia.moment_about_y_kg_m2 =
+        1.0;
+    eb_aerodynamic_config.projectile.principal_inertia.moment_about_z_kg_m2 =
+        1.0;
+    eb_aerodynamic_config.projectile.mass_kg = 1.0;
+    eb_aerodynamic_config.projectile.reference_diameter_m = 1.0;
+    eb_aerodynamic_config.projectile.reference_area_m2 = 1.0;
+
+    eb_aerodynamic_config.reference_frame_provider.sample =
+        cpp_inertial_aerodynamic_reference_frame_provider;
+    eb_aerodynamic_config.environment_provider.sample =
+        cpp_inertial_aerodynamic_environment_provider;
+    eb_aerodynamic_config.aerodynamic_coefficient_provider =
+        eb_coefficient_provider;
+
+    bbtc_eb_rigid_body_state_double_t eb_aerodynamic_state = {};
+    eb_aerodynamic_state.orientation_world_from_body.w = 1.0;
+    eb_aerodynamic_state.velocity_m_per_s.x = 1.0;
+
+    bbtc_eb_inertial_aerodynamic_result_double_t eb_aerodynamic_result = {};
+
+    if (bbtc_eb_inertial_aerodynamic_evaluate_double(
+            &eb_aerodynamic_config,
+            &eb_aerodynamic_state,
+            &eb_aerodynamic_result
+        ) != BBTC_STATUS_SUCCESS
+        || eb_aerodynamic_result.applicability_flags
+            != BBTC_APPLICABILITY_OUTSIDE_CALIBRATION_DOMAIN)
+    {
+        return 1;
+    }
+
+    bbtc_eb_state_derivative_provider_double_t
+        eb_aerodynamic_derivative_provider = {};
+
+    if (bbtc_eb_inertial_aerodynamic_provider_bind_double(
+            &eb_aerodynamic_config,
+            &eb_aerodynamic_derivative_provider
+        ) != BBTC_STATUS_SUCCESS
+        || eb_aerodynamic_derivative_provider.evaluate == nullptr
+        || eb_aerodynamic_derivative_provider.context
+            != &eb_aerodynamic_config)
+    {
+        return 1;
+    }
+
 
     bbtc_eb_environment_provider_double_t eb_provider = {};
     eb_provider.sample = cpp_environment_provider;
