@@ -1,14 +1,14 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.12.0
+**Contract version:** 0.13.0
 
-**Project phase:** EB3.6
+**Project phase:** EB4.1
 
-**Applies to:** `rewrite/eb3_6_propagation_invariant_validation_v1`
+**Applies to:** `rewrite/eb4_1_dimensionless_body_rate_kinematics_v1`
 
 **Status:** Accepted
 
-**Date:** 2026-12-07
+**Date:** 2026-12-08
 
 ## 1. Purpose
 
@@ -12689,3 +12689,1277 @@ EB3.6 is contract-ready for implementation only when:
   UndefinedBehaviorSanitizer gates remain required; and
 - EB4 remains the next physics milestone after EB3.6 is independently
   implemented, audited, certified, and sealed.
+
+
+
+## 66. EB4.1 dimensionless body-rate kinematics contract
+
+EB4.1 introduces the dimensionless body-angular-rate coordinates required by
+later spin-aware aerodynamic models while preserving a strict boundary between
+rigid-body rotational dynamics and aerodynamic rate-dependent physics.
+
+The milestone is intentionally narrow.
+
+EB4.1 does NOT add a damping law, Magnus law, spin-decay law, stability-factor
+model, new propagated spin state, new aerodynamic coefficient law, atmosphere
+model, or rotating-reference-frame correction.
+
+Its primary mathematical operation is:
+
+    body angular velocity + reference diameter + relative-air speed
+        ->
+    dimensionless body-rate parameters
+
+and its primary physics-validation obligation is to prove independently that
+the already sealed EB1.1 Euler rigid-body equations already contain ordinary
+torque-free gyroscopic coupling.
+
+
+### 66.1 Scope
+
+Let the body angular velocity be:
+
+    omega_B = (p_B, q_B, r_B)
+
+where:
+
+    p_B = omega_x
+    q_B = omega_y
+    r_B = omega_z
+
+For projectile reference diameter `d` and projectile-relative-to-air speed
+`V`, EB4.1 defines:
+
+    p_hat = p_B * d / (2 * V)
+    q_hat = q_B * d / (2 * V)
+    r_hat = r_B * d / (2 * V)
+
+The resulting quantities are dimensionless.
+
+EB4.1 SHALL define only these body-rate kinematics and the independent
+gyroscopic baseline required to guard their architectural placement.
+
+EB4.1 SHALL NOT define:
+
+- aerodynamic roll/spin damping coefficients;
+- aerodynamic pitch- or yaw-damping coefficient laws;
+- Magnus force or moment laws;
+- aerodynamic-angle-rate laws;
+- flow-history or unsteady-aerodynamic state;
+- gyroscopic-stability factors;
+- dynamic-stability criteria;
+- a second propagated spin variable;
+- atmosphere or wind models;
+- Earth rotation;
+- Coriolis, centrifugal, or Euler reference-frame acceleration;
+- projectile-specific aerodynamic coefficient tables; or
+- gameplay policy.
+
+
+### 66.2 Existing rigid-body gyroscopic physics remains authoritative
+
+The already sealed EB1.1 principal-axis rigid-body equations are:
+
+    omega_x_dot =
+        [M_x - (I_z - I_y) * omega_y * omega_z] / I_x
+
+    omega_y_dot =
+        [M_y - (I_x - I_z) * omega_z * omega_x] / I_y
+
+    omega_z_dot =
+        [M_z - (I_y - I_x) * omega_x * omega_y] / I_z
+
+These equations already contain the ordinary gyroscopic coupling of a rigid
+body with principal moments of inertia.
+
+EB4.1 SHALL NOT add a synthetic "gyroscopic force", synthetic "gyroscopic
+moment", or duplicate correction merely to cause precession that is already
+produced by these equations.
+
+Any later EB4 force or moment term MUST correspond to separately justified
+physics that is not already present in the sealed rigid-body equations.
+
+Examples of potentially distinct later physics include aerodynamic spin
+damping, pitch/yaw rate damping, Magnus effects, or other experimentally or
+analytically justified aerodynamic phenomena.
+
+
+### 66.3 Body axes and sign convention
+
+BBTC's canonical body axes remain:
+
+    +X = forward
+    +Y = right
+    +Z = down
+
+and form a right-handed Cartesian frame.
+
+Body angular velocity therefore obeys:
+
+    p_B = angular velocity about body +X
+    q_B = angular velocity about body +Y
+    r_B = angular velocity about body +Z
+
+For an axisymmetric projectile, `p_B` is the longitudinal projectile spin
+rate.
+
+Positive and negative rates SHALL follow the right-hand rule about the
+corresponding canonical body axis.
+
+EB4.1 SHALL NOT introduce a separate observer-dependent "clockwise" or
+"counterclockwise" convention.
+
+
+### 66.4 Mathematical notation
+
+Bare `q` is already commonly used for aerodynamic dynamic pressure.
+
+To prevent an avoidable notation collision, EB4 documentation SHALL use:
+
+    p_B
+    q_B
+    r_B
+
+for dimensional body rates.
+
+When mathematical notation for aerodynamic dynamic pressure is required, the
+preferred notation is:
+
+    q_bar
+
+or an explicitly named quantity such as:
+
+    dynamic_pressure_pa
+
+The dimensionless pitch-rate parameter is therefore unambiguously:
+
+    q_hat = q_B * d / (2 * V)
+
+
+### 66.5 Reference length
+
+The characteristic length used by EB4.1 SHALL be the projectile's existing
+reference diameter:
+
+    d
+
+in metres.
+
+EB4.1 SHALL NOT silently substitute:
+
+- total projectile length;
+- caliber expressed as a count;
+- span;
+- mean aerodynamic chord;
+- a length reconstructed from reference area; or
+- any other characteristic dimension.
+
+The existing reference diameter and reference area remain independent
+projectile properties.
+
+
+### 66.6 Relative-air speed
+
+The normalization speed:
+
+    V
+
+SHALL be the magnitude of projectile translational velocity relative to the
+surrounding air.
+
+It SHALL NOT be silently replaced by:
+
+- ground speed;
+- reference/inertial-frame projectile speed when air motion is nonzero;
+- body-X velocity alone;
+- Mach number multiplied by an independently reconstructed sound speed; or
+- another surrogate for the sealed EB2 relative-air speed.
+
+Where the caller already possesses the sealed EB2.1 relative-air result,
+EB4.1 SHOULD consume that already-computed scalar speed rather than recompute a
+second norm from another velocity representation.
+
+This avoids two independent sources of truth for aerodynamic speed and avoids
+duplicating the robust/cancellation-aware numerical behavior already owned by
+EB2.1.
+
+
+### 66.7 Frozen dimensionless-rate definition
+
+For every successful direct EB4.1 evaluation:
+
+    spin_rate_parameter  = p_B * d / (2 * V)
+    pitch_rate_parameter = q_B * d / (2 * V)
+    yaw_rate_parameter   = r_B * d / (2 * V)
+
+Equivalently:
+
+    p_hat = p_B * d / (2 * V)
+    q_hat = q_B * d / (2 * V)
+    r_hat = r_B * d / (2 * V)
+
+The factor of two is part of the EB4.1 definition.
+
+Angular rate is expressed in radians per second, reference diameter in metres,
+and relative-air speed in metres per second.
+
+Radians are dimensionless for this SI dimensional relationship, so every
+result field is dimensionless.
+
+
+### 66.8 Public result records
+
+EB4.1 defines one independent result record per native scalar family:
+
+    typedef struct bbtc_eb_dimensionless_body_rates_float_t
+    {
+        float spin_rate_parameter;
+        float pitch_rate_parameter;
+        float yaw_rate_parameter;
+    }
+    bbtc_eb_dimensionless_body_rates_float_t;
+
+    typedef struct bbtc_eb_dimensionless_body_rates_double_t
+    {
+        double spin_rate_parameter;
+        double pitch_rate_parameter;
+        double yaw_rate_parameter;
+    }
+    bbtc_eb_dimensionless_body_rates_double_t;
+
+    typedef struct bbtc_eb_dimensionless_body_rates_long_double_t
+    {
+        long double spin_rate_parameter;
+        long double pitch_rate_parameter;
+        long double yaw_rate_parameter;
+    }
+    bbtc_eb_dimensionless_body_rates_long_double_t;
+
+The mapping is exact:
+
+    spin_rate_parameter  = p_hat
+    pitch_rate_parameter = q_hat
+    yaw_rate_parameter   = r_hat
+
+The result record SHALL NOT duplicate:
+
+- dimensional angular velocity;
+- Mach number;
+- aerodynamic angles;
+- aerodynamic-angle rates;
+- dynamic pressure;
+- applicability flags;
+- aerodynamic coefficients;
+- stability factors;
+- projectile state; or
+- coefficient-source metadata.
+
+
+### 66.9 Direct evaluator interface
+
+The native-family entry points are:
+
+    bbtc_status_e
+    bbtc_eb_dimensionless_body_rates_evaluate_float(
+        const bbtc_eb_vec3_float_t* angular_velocity_body_rad_per_s,
+        float reference_diameter_m,
+        float projectile_relative_to_air_speed_m_per_s,
+        bbtc_eb_dimensionless_body_rates_float_t* out_rates
+    );
+
+    bbtc_status_e
+    bbtc_eb_dimensionless_body_rates_evaluate_double(
+        const bbtc_eb_vec3_double_t* angular_velocity_body_rad_per_s,
+        double reference_diameter_m,
+        double projectile_relative_to_air_speed_m_per_s,
+        bbtc_eb_dimensionless_body_rates_double_t* out_rates
+    );
+
+    bbtc_status_e
+    bbtc_eb_dimensionless_body_rates_evaluate_long_double(
+        const bbtc_eb_vec3_long_double_t* angular_velocity_body_rad_per_s,
+        long double reference_diameter_m,
+        long double projectile_relative_to_air_speed_m_per_s,
+        bbtc_eb_dimensionless_body_rates_long_double_t* out_rates
+    );
+
+Caller-owned angular-velocity input SHALL remain unchanged.
+
+
+### 66.10 Native scalar families
+
+The `float`, `double`, and `long double` paths SHALL remain native and
+independent.
+
+The float implementation SHALL NOT promote its inputs or computation to double
+or route evaluation through the double implementation.
+
+The double implementation SHALL NOT route evaluation through float or long
+double.
+
+The long-double implementation SHALL NOT demote its inputs or computation to
+double or route evaluation through the double implementation.
+
+Matching-family constants and mathematical facilities SHALL be used where
+required.
+
+EB4.1 SHALL make no representation assumption about `long double` beyond the
+properties intentionally guaranteed by the implementation and ISO C.
+
+EB4.1 SHALL NOT depend on `-ffast-math`.
+
+
+### 66.11 Direct input domain
+
+The angular-velocity input SHALL contain three finite native-family values.
+
+Positive, negative, and zero angular-rate components are valid.
+
+`reference_diameter_m` SHALL be finite and strictly greater than zero.
+
+`projectile_relative_to_air_speed_m_per_s` SHALL be finite and strictly greater
+than zero.
+
+Therefore exact:
+
+    V == 0
+
+lies outside the direct EB4.1 mathematical domain because every EB4.1 rate
+parameter contains division by `V`.
+
+A negative supplied speed SHALL NOT be silently repaired with `fabs()`.
+
+A zero or negative reference diameter SHALL NOT be repaired, clamped, or
+reconstructed from another projectile property.
+
+No arbitrary positive minimum-speed epsilon is part of EB4.1.
+
+
+### 66.12 Backward flow
+
+Backward projectile-relative flow does not imply negative `V`.
+
+`V` is a magnitude and therefore remains nonnegative.
+
+A backward-flow state with finite:
+
+    V > 0
+
+remains kinematically valid for EB4.1.
+
+Whether a later aerodynamic model is calibrated or applicable for that flow
+direction is not an EB4.1 kinematic decision.
+
+EB4.1 SHALL NOT infer model applicability from flow direction.
+
+
+### 66.13 Relationship to the sealed EB3.5 structural-zero path
+
+EB4.1 SHALL NOT modify the sealed EB3.5 structural-zero behavior.
+
+Within EB3.5, exact:
+
+    air density == 0
+
+or exact:
+
+    projectile-relative translational airspeed == 0
+
+selects the already accepted EB3.5 zero-aerodynamic-load path.
+
+That behavior remains part of EB3.5.
+
+The direct EB4.1 evaluator has a separate and narrower statement:
+
+    V == 0
+
+makes `p_hat`, `q_hat`, and `r_hat` undefined, so a direct request returns:
+
+    BBTC_STATUS_OUTSIDE_DOMAIN
+
+with fail-closed canonical-zero output when output storage is available.
+
+This mathematical singularity SHALL NOT be generalized into a universal
+physical assertion that every aerodynamic force or moment acting on a rotating
+body must vanish when its center of mass has zero translational speed relative
+to the surrounding air.
+
+A rotating rigid body may possess local surface velocity relative to the fluid
+even when its translational relative-air speed is zero.
+
+Whether a later spin-aware model represents such rotational-flow physics, and
+what variables or nondimensionalization it uses there, is explicitly deferred
+to a later EB4 contract.
+
+EB4.1 therefore freezes the domain of this kinematic coordinate system, not all
+future aerodynamic behavior at `V == 0`.
+
+
+### 66.14 Translational speed is not complete local surface flow
+
+The EB4.1 normalization speed is the projectile's translational relative-air
+speed at the reference point represented by the rigid-body state, ordinarily
+the center of mass.
+
+It is not the relative-air velocity of every point on a rotating projectile.
+
+Rigid-body surface velocity can contain a rotational term of the general form:
+
+    omega cross r
+
+in addition to translational motion.
+
+EB4.1 SHALL NOT construct, discretize, or integrate distributed local surface
+flow.
+
+This distinction is documented to prevent translational `V` from being
+mistaken for a complete description of the flow experienced by a spinning
+projectile.
+
+Detailed viscous, boundary-layer, surface-flow, or CFD-derived behavior remains
+outside EB4.1.
+
+
+### 66.15 Numerical target
+
+For each component the mathematical target is:
+
+    x = angular_rate * reference_diameter / (2 * relative_air_speed)
+
+The expression above defines the intended mathematical quantity.
+
+It does NOT mandate a literal C evaluation order such as:
+
+    angular_rate * diameter / (2 * speed)
+
+because such an order can create avoidable intermediate overflow or underflow
+even when the final result is finite and representable.
+
+The implementation SHALL be range-aware.
+
+
+### 66.16 Avoidable intermediate range loss
+
+Potentially unsafe intermediate operations include, depending on operand
+magnitudes:
+
+    angular_rate * diameter
+
+    2 * speed
+
+    diameter / speed
+
+and:
+
+    diameter / (2 * speed)
+
+If the mathematical final result is finite and a native-family destination
+satisfying the accuracy and representability rules of this contract exists,
+the evaluator SHALL NOT fail merely because one naïve algebraic ordering
+produces an avoidable infinity or zero intermediate.
+
+The contract defines externally visible behavior rather than one required
+internal algorithm.
+
+An implementation may use native-family exponent decomposition, scaling,
+`frexp`/`scalbn`-family facilities, carefully selected operation ordering, or
+another demonstrably range-safe method.
+
+
+### 66.17 Exact zero components
+
+After request validation succeeds, a mathematically zero angular-rate component
+SHALL produce canonical positive zero in the corresponding result field.
+
+This requirement holds regardless of the magnitudes of otherwise valid positive
+diameter and speed inputs.
+
+An implementation SHALL NOT first create an infinite scale and then multiply
+zero by that nonfinite value.
+
+A valid zero body-rate component SHALL therefore not become NaN or numerical
+failure merely because of a poorly conditioned algebraic evaluation order.
+
+
+### 66.18 Final underflow
+
+If a nonzero mathematical final result lies below the implementation's
+representable nonzero range in the selected native scalar family, ordinary
+final underflow to canonical positive zero is permitted and SHALL NOT by itself
+constitute numerical failure.
+
+This rule applies to unavoidable loss in the final destination value.
+
+It does NOT permit avoidable intermediate underflow to erase a result whose
+final scaled value is representable.
+
+This distinction intentionally follows BBTC's established external-ballistics
+numerical policy:
+
+    unavoidable final rounding/underflow may succeed
+    avoidable intermediate range loss must not silently corrupt a representable result
+
+
+### 66.19 Final overflow and generated nonfinite results
+
+If the mathematical final result itself exceeds the finite range of the
+selected native scalar family, the evaluator SHALL return:
+
+    BBTC_STATUS_NUMERICAL_FAILURE
+
+rather than returning infinity.
+
+A generated nonfinite result from otherwise valid finite input SHALL similarly
+produce:
+
+    BBTC_STATUS_NUMERICAL_FAILURE
+
+unless that nonfinite value was merely an avoidable intermediate and a
+range-safe evaluation produces the appropriate finite final result.
+
+On numerical failure, available caller-owned output storage SHALL contain the
+exact canonical-zero result record.
+
+
+### 66.20 Numerical accuracy
+
+Exactly representable validation fixtures SHALL use exact expected values where
+the contract intentionally constructs such a case.
+
+Useful exact fixtures include:
+
+- zero;
+- simple binary fractions;
+- powers-of-two scaling cases;
+- exact domain classifications; and
+- exact fail-closed output.
+
+For ordinary finite results that are not exactly representable, conformance
+SHALL use a documented matching-family numerical comparison policy.
+
+That policy SHALL:
+
+- remain native to float, double, or long double respectively;
+- accommodate ordinary floating-point rounding;
+- remain strict enough to detect incorrect formulas, signs, or normalization;
+  and
+- avoid requiring bit-identical results from different valid range-safe
+  operation orderings when exact rounding is not part of the contract.
+
+EB4.1 does not require universal correctly rounded evaluation of the complete
+compound expression.
+
+
+### 66.21 Canonical zero and signed-zero portability
+
+EB4.1 SHALL NOT make negative zero part of its physical public contract.
+
+Every successful mathematically zero result SHALL be canonical positive zero.
+
+This includes:
+
+- explicit zero angular-rate inputs;
+- a nonzero mathematical result that unavoidably underflows to zero; and
+- any other successful destination value equal to zero.
+
+Every fail-closed output field SHALL likewise be positive zero.
+
+Odd symmetry remains a required mathematical property for representable
+nonzero results.
+
+
+### 66.22 Subnormal portability
+
+EB4.1 SHALL NOT require every supported C implementation to provide identical
+subnormal representation or preservation behavior.
+
+No arbitrary finite positive speed threshold above mathematical zero is
+permitted.
+
+Every finite positive value that the selected implementation represents and
+treats as nonzero remains inside the direct speed domain.
+
+Validation SHALL exercise extreme positive normal values.
+
+Validation MAY additionally exercise true subnormal inputs when they are
+supported and preserved by the implementation under test.
+
+The existence of subnormal representations is not itself an EB4.1 conformance
+requirement.
+
+
+### 66.23 Diagnostic precedence and fail-closed behavior
+
+The direct evaluator SHALL follow BBTC's established deterministic diagnostic
+precedence.
+
+The intended order is:
+
+    invalid pointer/request
+        -> BBTC_STATUS_INVALID_ARGUMENT
+
+    any NaN caller scalar/component
+        -> BBTC_STATUS_NAN_INPUT
+
+    otherwise any infinity caller scalar/component
+        -> BBTC_STATUS_NONFINITE_INPUT
+
+    finite reference_diameter_m <= 0
+    or finite projectile_relative_to_air_speed_m_per_s <= 0
+        -> BBTC_STATUS_OUTSIDE_DOMAIN
+
+    generated unrepresentable/nonfinite final result
+        -> BBTC_STATUS_NUMERICAL_FAILURE
+
+    otherwise
+        -> BBTC_STATUS_SUCCESS
+
+Pointer/request validation SHALL precede caller-value classification.
+
+NaN SHALL take precedence over infinity among simultaneously invalid caller
+scalar values.
+
+Domain classification SHALL occur only after caller NaN and infinity
+classification.
+
+When `out_rates` is non-null, every failure SHALL leave an exact
+all-positive-zero result record.
+
+No partially successful component SHALL remain visible after another component
+fails.
+
+A null output pointer cannot be zeroed and SHALL return
+`BBTC_STATUS_INVALID_ARGUMENT`.
+
+
+### 66.24 Input/output storage independence
+
+Unless a later accepted contract explicitly guarantees otherwise, the EB4.1
+angular-velocity input object and result object SHALL occupy independent
+storage.
+
+In particular:
+
+    out_rates
+
+SHALL NOT overlap storage occupied by:
+
+    angular_velocity_body_rad_per_s
+
+during the same evaluation.
+
+Unsupported overlap lies outside the EB4.1 contract.
+
+The implementation is not required to detect arbitrary partial overlap at
+runtime.
+
+This restriction permits fail-closed output initialization before later value
+validation without silently destroying caller-owned angular-velocity input.
+
+The by-value scalar diameter and speed arguments are unaffected by this rule.
+
+
+### 66.25 Determinism, reentrancy, and side effects
+
+Every EB4.1 evaluator SHALL be deterministic with respect to its explicit
+inputs under BBTC's supported floating-point build environment.
+
+EB4.1 SHALL:
+
+- introduce no mutable global production state;
+- require no dynamic allocation;
+- perform no production I/O;
+- perform no process termination;
+- retain no caller pointer after return;
+- mutate no caller-owned input object;
+- depend on no previous EB4.1 invocation; and
+- remain reentrant.
+
+Repeated evaluation with identical explicit inputs under the same supported
+floating-point environment SHALL not depend on prior EB4.1 evaluation
+history.
+
+
+### 66.26 Required mathematical properties
+
+For valid finite `d > 0` and `V > 0`, the real-valued mathematical definition
+has the following properties.
+
+For representable nonzero results:
+
+    R(-omega_B, d, V) = -R(omega_B, d, V)
+
+For positive finite scale `k`, where the scaled inputs and relevant results
+remain representable:
+
+    R(k * omega_B, d, k * V) = R(omega_B, d, V)
+
+For zero angular velocity:
+
+    R(0, d, V) = 0
+
+Each output component is independent:
+
+    spin_rate_parameter
+        depends only on p_B, d, V
+
+    pitch_rate_parameter
+        depends only on q_B, d, V
+
+    yaw_rate_parameter
+        depends only on r_B, d, V
+
+No cross-component gyroscopic or aerodynamic coupling belongs inside EB4.1.
+
+
+### 66.27 Body rates are not a complete damping state
+
+EB4.1 defines dimensionless body-angular-rate coordinates only.
+
+It SHALL NOT claim that:
+
+    q_hat
+
+or:
+
+    r_hat
+
+alone provide all state required by every physically meaningful pitch- or
+yaw-damping model.
+
+Later aerodynamic models may additionally require quantities such as:
+
+- angle-of-attack rate;
+- sideslip-angle rate;
+- flow-frame angular rate;
+- aerodynamic-axis angular rate;
+- unsteady-flow history; or
+- another separately justified state variable.
+
+Those quantities are explicitly outside EB4.1.
+
+The purpose of EB4.1 is to make body-rate information available without
+prematurely constraining later aerodynamic physics.
+
+
+### 66.28 Rate-normalization provenance
+
+BBTC EB4.1 freezes the convention:
+
+    angular_rate * d / (2 * V)
+
+for these rate parameters.
+
+Future aerodynamic derivative data SHALL NOT be consumed without verifying the
+normalization convention used by the source.
+
+A derivative defined relative to:
+
+    angular_rate * d / V
+
+is numerically different from a derivative defined relative to:
+
+    angular_rate * d / (2 * V)
+
+even if both describe the same dimensional physical contribution after the
+appropriate coefficient conversion.
+
+Literature-, CFD-, table-, or empirically sourced rate derivatives SHALL
+therefore carry enough provenance to identify the source normalization before
+they are accepted into BBTC.
+
+Any conversion between conventions SHALL be explicit and documented.
+
+
+### 66.29 Torque-free gyroscopic baseline
+
+EB4.1 implementation certification SHALL include an independent validation
+proving that the already sealed EB1.1 rigid-body dynamics produce ordinary
+gyroscopic behavior without any EB4 aerodynamic gyroscopic correction.
+
+For an axisymmetric rigid body:
+
+    I_x = I_a
+    I_y = I_z = I_t
+
+with zero applied body moment:
+
+    L = M = N = 0
+
+the sealed Euler equations reduce to:
+
+    p_B_dot = 0
+
+    q_B_dot = -Omega * r_B
+
+    r_B_dot = +Omega * q_B
+
+where:
+
+    Omega = ((I_a - I_t) / I_t) * p_B
+
+The independent analytic solution is:
+
+    p_B(t) = p_B0
+
+    q_B(t) =
+        q_B0 * cos(Omega * t)
+        - r_B0 * sin(Omega * t)
+
+    r_B(t) =
+        q_B0 * sin(Omega * t)
+        + r_B0 * cos(Omega * t)
+
+The continuous torque-free axisymmetric equations conserve:
+
+    q_B^2 + r_B^2
+
+and rotational kinetic energy:
+
+    T =
+        0.5 * I_a * p_B^2
+        + 0.5 * I_t * (q_B^2 + r_B^2)
+
+Numerical RK4 propagation SHALL converge toward the analytic solution and
+continuous invariants.
+
+Finite-step RK4 SHALL NOT be required to conserve those continuous invariants
+exactly.
+
+
+### 66.30 Primary gyroscopic fixture
+
+A primary independent validation fixture SHALL use:
+
+    I_a = 1
+    I_t = 2
+
+    p_B0 = 2
+    q_B0 = 1
+    r_B0 = 0
+
+Here `I_a` and `I_t` are interpreted in kg*m^2 and the body rates in rad/s.
+The deliberately simple SI values make the analytic oracle easy to audit; they
+are not intended to characterize one specific real projectile.
+
+which gives:
+
+    Omega = -1
+
+and therefore:
+
+    p_B(t) = 2
+    q_B(t) = cos(t)
+    r_B(t) = -sin(t)
+
+Reversing:
+
+    p_B0 -> -p_B0
+
+SHALL reverse the direction of transverse gyroscopic evolution while preserving
+the corresponding continuous invariant relationships.
+
+Expected analytic values SHALL be constructed independently with matching
+native-family mathematical functions.
+
+Production rotational-derivative code SHALL NOT be used to manufacture the
+expected oracle.
+
+
+### 66.31 Spherical-inertia no-coupling fixture
+
+A second independent rigid-body baseline SHALL use:
+
+    I_a = I_t
+
+with zero applied moments.
+
+Then:
+
+    Omega = 0
+
+and the exact continuous solution has:
+
+    p_B_dot = 0
+    q_B_dot = 0
+    r_B_dot = 0
+
+This fixture exists specifically to detect accidental introduction of
+artificial gyroscopic coupling.
+
+
+### 66.32 Direct exact kinematic fixture
+
+A simple exactly representable fixture SHALL include:
+
+    p_B = 4
+    q_B = -2
+    r_B = 1
+
+    d = 0.5
+    V = 2
+
+with exact result:
+
+    spin_rate_parameter  = 0.5
+    pitch_rate_parameter = -0.25
+    yaw_rate_parameter   = 0.125
+
+Equivalent native-family fixtures SHALL cover float, double, and long double.
+
+
+### 66.33 Required EB4.1 validation
+
+Dedicated EB4.1 validation SHALL cover at least:
+
+- native float evaluation;
+- native double evaluation;
+- native long-double evaluation;
+- compile-time public-function signature checks;
+- exact result-record field names, declaration order, and native scalar types;
+- ordinary positive and negative angular rates;
+- exact zero angular rates;
+- canonical positive-zero behavior;
+- exact binary-fraction fixtures;
+- component independence;
+- odd symmetry for representable nonzero results;
+- positive common-scale invariance;
+- caller input immutability;
+- null angular-velocity pointer;
+- null output pointer;
+- NaN in every caller scalar/component location;
+- global NaN-before-infinity precedence;
+- positive and negative infinity;
+- zero reference diameter;
+- negative reference diameter;
+- zero relative-air speed;
+- negative relative-air speed;
+- extreme positive normal speed;
+- implementation-supported subnormal cases where available;
+- extreme finite angular rates;
+- extreme finite diameter;
+- extreme finite speed;
+- avoidable angular-rate-times-diameter overflow;
+- avoidable `2 * speed` overflow;
+- avoidable ratio overflow;
+- avoidable intermediate underflow;
+- zero angular components under extreme valid scaling;
+- unavoidable final underflow;
+- genuine final-result overflow;
+- generated nonfinite-result rejection;
+- exact fail-closed output;
+- repeated deterministic evaluation;
+- torque-free axisymmetric gyroscopic propagation;
+- longitudinal-spin sign reversal;
+- spherical-inertia no-coupling behavior; and
+- RK4 convergence toward an independent gyroscopic analytic oracle.
+
+
+### 66.34 Numerical adversarial fixtures
+
+At least one fixture SHALL be constructed so that naïve:
+
+    angular_rate * diameter
+
+would overflow while the final dimensionless rate remains finite and
+representable.
+
+At least one fixture SHALL be constructed so that naïve:
+
+    2 * speed
+
+would overflow while the final result remains finite and representable.
+
+At least one fixture SHALL establish that a mathematically zero angular-rate
+component succeeds with canonical positive zero even when a blindly
+precomputed common scale would become nonfinite.
+
+At least one fixture SHALL distinguish unavoidable final underflow from
+avoidable intermediate underflow.
+
+At least one fixture SHALL establish that genuine final-result overflow
+returns:
+
+    BBTC_STATUS_NUMERICAL_FAILURE
+
+with an exact all-positive-zero output record.
+
+These tests SHALL validate behavior, not prescribe one internal arithmetic
+implementation.
+
+
+### 66.35 Documentation requirements
+
+The eventual EB4.1 production implementation SHALL be heavily documented where
+the physics or numerical reasoning is non-obvious.
+
+Public API documentation SHALL explain at minimum:
+
+- body-axis meanings;
+- units;
+- the `d / (2 * V)` convention;
+- why the result is dimensionless;
+- the direct `V > 0` domain;
+- diagnostic/failure behavior;
+- canonical-zero behavior; and
+- the distinction between body-rate kinematics and later aerodynamic models.
+
+Production source comments SHALL explain at minimum:
+
+- why a naïve multiplication/division order can be range-unsafe;
+- the reasoning behind any exponent-scaling or equivalent range-safe method;
+- why zero angular components are handled without generating `0 * infinity`;
+- why EB4.1 does not add a gyroscopic moment; and
+- why the direct `V == 0` singularity is a coordinate limitation rather than a
+  universal statement about all rotational aerodynamic physics.
+
+Comments SHALL document derivations, invariants, numerical strategy, and
+architectural rationale rather than merely restating individual C statements.
+
+
+### 66.36 Normative red-flag warnings
+
+The following warnings are normative architecture constraints.
+
+RED FLAG — DO NOT add an artificial gyroscopic force or moment merely to
+reproduce precession already generated by the sealed EB1.1 Euler equations.
+
+Any later aerodynamic moment must correspond to separately justified physics.
+
+RED FLAG — DO NOT introduce a second propagated spin state.
+
+Longitudinal spin is already represented by:
+
+    p_B = omega_x
+
+A separately integrated RPM or spin field would create competing sources of
+truth.
+
+RED FLAG — DO NOT replace longitudinal spin with total angular-speed magnitude.
+
+    |omega_B|
+
+is not interchangeable with `p_B`.
+
+RED FLAG — DO NOT use ground speed or ordinary inertial projectile speed as
+the aerodynamic normalization speed when the surrounding air is moving.
+
+Use projectile-relative-to-air speed.
+
+RED FLAG — DO NOT hide the `V -> 0` singularity with an epsilon, arbitrary
+floor, clamp, or saturation.
+
+The direct EB4.1 coordinate is undefined at exact zero speed.
+
+RED FLAG — DO NOT generalize EB3.5's zero-translational-speed structural path
+into a universal physical claim that rotating bodies cannot experience
+aerodynamic torque at zero translational speed.
+
+The EB3.5 model and EB4.1 coordinate domain are narrower than all possible
+rotational-flow physics.
+
+RED FLAG — DO NOT confuse translational relative-air speed with the local
+relative-air velocity of every point on a rotating projectile surface.
+
+Rigid-body rotation can produce local surface motion even when translational
+relative speed is zero.
+
+RED FLAG — DO NOT infer that an undefined nondimensional coordinate implies
+that the underlying physical phenomenon is absent or undefined.
+
+A coordinate singularity is not automatically a physical singularity.
+
+RED FLAG — DO NOT silently apply `fabs()` to a negative supplied speed or
+diameter.
+
+Invalid signed input is a domain error, not a value to repair.
+
+RED FLAG — DO NOT promote dynamic-pressure underflow to a universal
+structural-zero selector.
+
+Stored zero caused by final floating-point underflow is not equivalent to
+mathematically exact zero density or speed.
+
+RED FLAG — DO NOT route float or long-double calculations through double.
+
+All three BBTC scalar families remain genuinely native.
+
+RED FLAG — DO NOT mutate the sealed EB3 generic aerodynamic-coefficient
+provider merely to complete EB4.1.
+
+Rate-aware provider evolution belongs to a later EB4 contract.
+
+RED FLAG — DO NOT assume `q_hat` and `r_hat` form the complete state required
+by every pitch/yaw damping model.
+
+Future models may require aerodynamic-angle rates or other unsteady variables.
+
+RED FLAG — DO NOT import rate-dependent aerodynamic derivatives without
+verifying their normalization convention.
+
+Data defined against:
+
+    p * d / V
+
+is not numerically interchangeable with data defined against:
+
+    p * d / (2 * V)
+
+without explicit conversion.
+
+RED FLAG — DO NOT blindly precompute `d / (2 * V)` unless that calculation is
+itself range-safe.
+
+A valid finite or zero result must not be destroyed by an avoidable nonfinite
+intermediate.
+
+RED FLAG — DO NOT make negative zero part of the EB4.1 physical contract.
+
+Successful zero outputs are canonical positive zero.
+
+RED FLAG — DO NOT assume universal subnormal representation or IEEE-754
+behavior beyond guarantees intentionally adopted by BBTC.
+
+RED FLAG — DO NOT demand exact finite-step conservation from RK4 merely
+because the continuous differential equations conserve a quantity.
+
+Validation must distinguish continuous physics invariants from numerical
+integration error.
+
+RED FLAG — DO NOT permit overlapping input/output storage merely because two
+public records happen to have compatible layouts.
+
+Unless explicitly accepted later, EB4.1 input and output storage are
+independent.
+
+RED FLAG — DO NOT treat benign last-bit differences between valid range-safe
+strategies as physical failures when the fixture is not exactly representable.
+
+Tolerance also SHALL NOT hide incorrect signs, incorrect formulas,
+factor-of-two errors, or loss of an otherwise representable result.
+
+RED FLAG — DO NOT add Magnus physics, damping laws, atmosphere sophistication,
+Earth rotation, stability factors, or projectile-specific coefficient tables
+inside this kinematic primitive.
+
+RED FLAG — DO NOT assume future rate-dependent aerodynamics must be linear
+merely because a first baseline model may later use linear stability
+derivatives.
+
+
+### 66.37 Later composition remains deliberately unfrozen
+
+EB4.1 defines the dimensionless-body-rate primitive.
+
+It SHALL NOT determine:
+
+- exactly where a later EB4 composition invokes it;
+- whether a later model supplements it with other rotational-flow quantities;
+- how a later model represents zero-translational-speed rotational aerodynamics;
+- whether angle-of-attack or sideslip rates are required;
+- how rate-aware provider callbacks are represented;
+- how callback applicability metadata is extended;
+- how legacy EB3 providers are adapted; or
+- the complete later EB4 structural-zero behavior.
+
+Those are later EB4 contract decisions.
+
+The only caller-side requirement frozen here is that direct evaluation of the
+EB4.1 primitive requires its documented mathematical input domain, including:
+
+    V > 0
+
+
+### 66.38 Deliberately deferred behavior
+
+EB4.1 does NOT implement:
+
+- spin-dependent coefficient-provider interfaces;
+- `C_l_p` or equivalent roll/spin-damping laws;
+- `C_m_q` pitch-rate damping laws;
+- `C_n_r` yaw-rate damping laws;
+- angle-of-attack-rate derivatives;
+- sideslip-rate derivatives;
+- combined dynamic damping derivatives;
+- spin-decay integration beyond moments naturally propagated by EB1.1;
+- Magnus force;
+- Magnus moment;
+- yaw of repose;
+- gyroscopic-stability-factor reporting;
+- projectile-specific Mach-dependent aerodynamic tables;
+- Reynolds-number-dependent aerodynamics;
+- local distributed surface-flow models;
+- viscous boundary-layer models;
+- CFD coupling;
+- atmosphere profiles;
+- humidity models;
+- rotating/non-inertial reference frames;
+- Earth rotation;
+- Coriolis acceleration;
+- centrifugal acceleration;
+- Euler acceleration;
+- adaptive integration;
+- collision;
+- Cubes of Honor adapter code; or
+- gameplay behavior.
+
+Those remain later EB4 through EB7 or host-integration work.
+
+
+## 67. Acceptance criteria for EB4.1
+
+EB4.1 is contract-ready for production implementation only when:
+
+- contract version 0.13.0 has completed repository-grounded adversarial review
+  and has been changed from `Draft` to `Accepted` before any EB4.1 production
+  implementation is committed;
+- EB3.6 remains sealed at implementation commit
+  `27babfa6b5053edbb40a53d86c7963848a800f96`;
+- EB4.1 remains a dimensionless body-rate kinematics milestone rather than an
+  aerodynamic damping-model milestone;
+- the canonical body-axis meanings of `p_B`, `q_B`, and `r_B` are frozen;
+- the exact normalization convention `angular_rate * d / (2 * V)` is frozen;
+- projectile reference diameter is the sole EB4.1 characteristic length;
+- projectile-relative translational airspeed is the sole EB4.1 normalization
+  speed;
+- exact direct `V == 0` behavior is frozen as outside-domain without being
+  generalized into a universal zero-rotational-aerodynamics claim;
+- translational relative-air speed is not misrepresented as complete local
+  surface relative flow;
+- no arbitrary positive small-speed threshold is introduced;
+- body angular velocity remains the sole propagated rotational-rate state;
+- no duplicate spin/RPM state is introduced;
+- no artificial gyroscopic moment duplicates EB1.1 Euler coupling;
+- body-rate parameters are not incorrectly claimed to constitute the complete
+  future aerodynamic damping state;
+- source normalization provenance is required for later rate-dependent
+  coefficient data;
+- the public result-record names, member names, declaration order, and exact
+  evaluator prototypes have received final repository-grounded review;
+- caller input/output storage independence is explicit;
+- deterministic, reentrant, allocation-free, I/O-free evaluation semantics are
+  frozen;
+- caller NaN, infinity, domain, and generated numerical-failure precedence are
+  frozen;
+- every failure with available output storage produces exact canonical
+  all-positive-zero output;
+- successful mathematical zero results are canonical positive zero;
+- native float, double, and long-double implementations remain independent;
+- no unsupported signed-zero or universal-subnormal assumption is introduced;
+- avoidable intermediate overflow and underflow are distinguished from genuine
+  final representability limits;
+- unavoidable final underflow may succeed with canonical positive zero;
+- genuine final-result overflow fails with
+  `BBTC_STATUS_NUMERICAL_FAILURE`;
+- exact and tolerance-based validation cases are distinguished explicitly;
+- the primary torque-free axisymmetric analytic oracle independently proves
+  the gyroscopic behavior already supplied by EB1.1;
+- the spherical-inertia fixture independently guards against artificial
+  gyroscopic coupling;
+- validation includes adversarial native-family numerical-range cases;
+- implementation documentation is required to explain the physical,
+  numerical, and architectural reasoning rather than restating code;
+- future spin-aware provider composition remains deferred to a later EB4
+  contract; and
+- no production implementation begins until this exact cumulative contract has
+  been accepted, committed, hashed, and tagged.
