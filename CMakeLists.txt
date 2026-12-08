@@ -37,6 +37,7 @@ add_library(
     include/bbtc/external_ballistics/basic_aerodynamic_model_provider.h
     include/bbtc/external_ballistics/body_relative_air.h
     include/bbtc/external_ballistics/constant_drag.h
+    include/bbtc/external_ballistics/dimensionless_body_rates.h
     include/bbtc/external_ballistics/environment.h
     include/bbtc/external_ballistics/environment_provider.h
     include/bbtc/external_ballistics/force_moment.h
@@ -81,6 +82,7 @@ add_library(
     src/external/basic_aerodynamic_model_provider.c
     src/external/body_relative_air.c
     src/external/constant_drag.c
+    src/external/dimensionless_body_rates.c
     src/external/environment.c
     src/external/environment_provider.c
     src/external/force_moment.c

@@ -11,9 +11,10 @@
  * axisymmetric aerodynamic-coefficient evaluation, EB3.4 dimensional
  * attitude-dependent aerodynamic force/moment construction, the EB3.5
  * generic aerodynamic-coefficient provider boundary, the BBTC-owned EB3.3
- * basic-model provider adapter, and EB3.5 full inertial aerodynamic derivative
- * composition. Non-inertial reference-frame acceleration remains a later
- * checkpoint.
+ * basic-model provider adapter, EB3.5 full inertial aerodynamic derivative
+ * composition, and EB4.1 dimensionless body-rate kinematics. Spin-dependent
+ * aerodynamic models and non-inertial reference-frame acceleration remain
+ * later checkpoints.
  */
 
 #ifndef BBTC_EXTERNAL_BALLISTICS_H
@@ -27,6 +28,7 @@
 #include <bbtc/external_ballistics/basic_aerodynamic_model_provider.h>
 #include <bbtc/external_ballistics/body_relative_air.h>
 #include <bbtc/external_ballistics/constant_drag.h>
+#include <bbtc/external_ballistics/dimensionless_body_rates.h>
 #include <bbtc/external_ballistics/environment.h>
 #include <bbtc/external_ballistics/environment_provider.h>
 #include <bbtc/external_ballistics/force_moment.h>
