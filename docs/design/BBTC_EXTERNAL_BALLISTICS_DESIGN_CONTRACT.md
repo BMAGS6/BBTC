@@ -1,10 +1,10 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.13.0
+**Contract version:** 0.14.0
 
-**Project phase:** EB4.1
+**Project phase:** EB4.2
 
-**Applies to:** `rewrite/eb4_1_dimensionless_body_rate_kinematics_v1`
+**Applies to:** `rewrite/eb4_2_rate_aware_aerodynamic_coefficient_provider_v1`
 
 **Status:** Accepted
 
@@ -13961,5 +13961,871 @@ EB4.1 is contract-ready for production implementation only when:
   numerical, and architectural reasoning rather than restating code;
 - future spin-aware provider composition remains deferred to a later EB4
   contract; and
+- no production implementation begins until this exact cumulative contract has
+  been accepted, committed, hashed, and tagged.
+
+## 68. EB4.2 body-rate aerodynamic-coefficient provider contract
+
+EB4.2 introduces an additive aerodynamic-coefficient provider boundary for
+coefficient models that require the dimensionless body-rate coordinates sealed
+by EB4.1.
+
+The milestone defines an information and dispatch boundary only.
+
+EB4.2 does NOT introduce a particular rotational-damping coefficient law,
+Magnus law, spin-decay law, stability factor, new propagated state variable,
+atmosphere model, rotating-reference-frame correction, or projectile-specific
+coefficient table.
+
+The already sealed EB3 generic aerodynamic-coefficient provider remains valid
+and unchanged.
+
+
+### 68.1 Scope
+
+EB4.2 SHALL define:
+
+- one native rate-aware aerodynamic-coefficient provider family for `float`,
+  `double`, and `long double`;
+- exact callback and provider-descriptor records for those families;
+- deterministic fail-closed public dispatch;
+- reuse of the existing six-component aerodynamic-coefficient result records;
+- use of the sealed EB4.1 dimensionless body-rate records as provider input;
+- an adapter that exposes an existing sealed EB3 aerodynamic-coefficient
+  provider through the new EB4.2 rate-aware boundary without changing the
+  legacy provider's physical law or metadata; and
+- validation proving native-family independence, transactional behavior,
+  callback observability, and exact legacy-adapter equivalence.
+
+EB4.2 SHALL NOT yet define:
+
+- where the complete inertial aerodynamic composition invokes the new provider;
+- the final later-EB4 structural-zero policy;
+- behavior for rotational aerodynamics at exact zero translational relative-air
+  speed;
+- a roll-, pitch-, or yaw-damping coefficient law;
+- a linear stability-derivative model;
+- angle-of-attack-rate or sideslip-rate coordinates;
+- unsteady-flow history;
+- Magnus force or moment;
+- gyroscopic-stability metrics; or
+- projectile-specific aerodynamic data.
+
+
+### 68.2 Existing EB3 provider remains sealed
+
+The sealed EB3 generic aerodynamic-coefficient provider takes:
+
+    context
+    Mach number
+    EB3.2 aerodynamic angles
+    output result
+
+and returns the six general body-axis aerodynamic coefficients plus advisory
+applicability metadata.
+
+EB4.2 SHALL NOT change that existing callback signature, provider descriptor,
+dispatcher signature, validation semantics, result type, or composition
+behavior.
+
+The existing EB3 provider remains a first-class valid abstraction for models
+whose coefficient law does not require body-rate coordinates.
+
+RED FLAG — DO NOT add body-rate parameters directly to the sealed EB3 callback
+prototype.
+
+RED FLAG — DO NOT reinterpret an existing EB3 provider as malformed merely
+because it is rate independent.
+
+
+### 68.3 Additive rate-aware provider family
+
+EB4.2 SHALL add a distinct provider abstraction whose callback inputs are:
+
+    context
+    Mach number
+    EB3.2 aerodynamic angles
+    EB4.1 dimensionless body rates
+    output result
+
+The new provider is additive. It does not replace the EB3 provider type.
+
+The new provider SHALL remain a dimensionless coefficient boundary. It SHALL
+NOT receive dynamic pressure, density, dimensional force or moment, reference
+area, reference diameter, raw position, raw translational velocity, raw
+quaternion state, raw dimensional body angular velocity, environment-provider
+objects, reference-frame-provider objects, or integrator state.
+
+
+### 68.4 Rate-aware provider inputs
+
+The complete numeric request contains:
+
+    Mach number
+    alpha
+    beta
+    p_hat
+    q_hat
+    r_hat
+
+The body-rate coordinates are exactly the sealed EB4.1 definitions:
+
+    p_hat = p_B * d / (2 * V)
+    q_hat = q_B * d / (2 * V)
+    r_hat = r_B * d / (2 * V)
+
+EB4.2 SHALL consume those already-computed coordinates. The generic dispatcher
+SHALL NOT recompute them from raw angular velocity, diameter, or speed.
+
+
+### 68.5 Mach and aerodynamic-angle semantics
+
+Mach and aerodynamic-angle semantics remain those already accepted at the
+sealed EB3 provider boundary.
+
+For a valid request:
+
+    Mach >= 0
+    alpha in [-pi, +pi]
+    beta  in [-pi/2, +pi/2]
+
+Backward represented flow remains valid wherever the supplied angles are valid.
+
+EB4.2 SHALL NOT reconstruct Mach or redefine alpha/beta.
+
+
+### 68.6 Dimensionless body-rate semantics
+
+Each rate coordinate may be positive, negative, or zero.
+
+The generic dispatcher SHALL impose no arbitrary magnitude limit, small-rate
+threshold, calibration interval, or linearity assumption on finite body-rate
+coordinates.
+
+Provider-specific calibration limits belong to the concrete model and MAY be
+reported through existing applicability metadata.
+
+The dispatcher SHALL NOT silently clamp, saturate, absolute-value, rescale, or
+repair a finite rate coordinate.
+
+
+### 68.7 Body rates are not a complete universal unsteady state
+
+EB4.2 SHALL NOT claim that:
+
+    (Mach, alpha, beta, p_hat, q_hat, r_hat)
+
+is sufficient for every physically meaningful future aerodynamic model.
+
+Later additive abstractions MAY require separately justified quantities such as
+angle-of-attack rate, sideslip-angle rate, flow-frame rate, aerodynamic-axis
+rate, reduced frequency, unsteady-flow history, or distributed local-flow
+state.
+
+EB4.2 defines a rate-aware provider, not a permanently universal "complete
+aerodynamic state" provider.
+
+
+### 68.8 Existing coefficient result records are reused
+
+EB4.2 SHALL reuse:
+
+    bbtc_eb_aerodynamic_coefficient_result_float_t
+    bbtc_eb_aerodynamic_coefficient_result_double_t
+    bbtc_eb_aerodynamic_coefficient_result_long_double_t
+
+No duplicate six-coefficient result record SHALL be introduced merely because
+the provider has additional inputs.
+
+The returned meanings remain the already sealed:
+
+    C_X
+    C_Y
+    C_Z
+    C_l
+    C_m
+    C_n
+
+plus the existing advisory applicability mask.
+
+
+### 68.9 Public callback types
+
+EB4.2 SHALL define exactly these public callback types:
+
+    typedef bbtc_status_e
+    (*bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_fn)(
+        const void* context,
+        float mach_number,
+        const bbtc_eb_aerodynamic_angles_float_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_float_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_float_t* out_result
+    );
+
+    typedef bbtc_status_e
+    (*bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_fn)(
+        const void* context,
+        double mach_number,
+        const bbtc_eb_aerodynamic_angles_double_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_double_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_double_t* out_result
+    );
+
+    typedef bbtc_status_e
+    (*bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_fn)(
+        const void* context,
+        long double mach_number,
+        const bbtc_eb_aerodynamic_angles_long_double_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_long_double_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_long_double_t* out_result
+    );
+
+These callback names, parameter types, parameter order, and pointer
+qualifications are frozen by EB4.2.
+
+
+### 68.10 Public provider descriptors
+
+The public names SHALL be:
+
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_t
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_t
+
+The exact public record shapes are:
+
+    typedef struct bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t
+    {
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_fn evaluate;
+        const void* context;
+    }
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t;
+
+    typedef struct bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_t
+    {
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_fn evaluate;
+        const void* context;
+    }
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_t;
+
+    typedef struct
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_t
+    {
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_fn
+            evaluate;
+        const void* context;
+    }
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_t;
+
+Member declaration order is frozen as:
+
+    evaluate
+    context
+
+The context remains a borrowed caller-owned pointer.
+
+
+### 68.11 Public dispatcher functions
+
+EB4.2 SHALL define:
+
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_evaluate_float
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_evaluate_double
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_evaluate_long_double
+
+with the exact public prototypes:
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_evaluate_float(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t*
+            provider,
+        float mach_number,
+        const bbtc_eb_aerodynamic_angles_float_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_float_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_float_t* out_result
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_evaluate_double(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_t*
+            provider,
+        double mach_number,
+        const bbtc_eb_aerodynamic_angles_double_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_double_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_double_t* out_result
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_evaluate_long_double(
+        const
+            bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_t*
+                provider,
+        long double mach_number,
+        const bbtc_eb_aerodynamic_angles_long_double_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_long_double_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_long_double_t* out_result
+    );
+
+Each family SHALL remain entirely native.
+
+
+### 68.12 Borrowed context and request records
+
+The provider context MAY be null when the callback permits it.
+
+BBTC SHALL NOT allocate, free, clone, mutate, reinterpret, or retain ownership
+of callback context.
+
+`aerodynamic_angles` and `dimensionless_body_rates` are read-only request
+objects. A callback SHALL NOT retain either pointer after return.
+
+The dispatcher MAY pass pointers to local copies. Callback behavior SHALL NOT
+depend on request-object pointer identity.
+
+For requests that pass validation, Mach and both aerodynamic-angle field values
+SHALL be forwarded without numerical modification. In particular, EB4.2 SHALL
+NOT canonicalize, absolute-value, clamp, or otherwise rewrite a valid Mach,
+alpha, or beta value merely because its floating representation contains a
+signed zero.
+
+The only request-value canonicalization introduced by EB4.2 is the exact-zero
+body-rate rule in Section 68.14.
+
+The dispatcher and callback SHALL NOT mutate caller-owned provider, angle, or
+body-rate storage.
+
+
+### 68.13 Dispatch validation and precedence
+
+For nonnull `out_result`, dispatch SHALL establish exact zero output before
+later validation.
+
+Request precedence SHALL be:
+
+1. invalid required pointer or missing callback;
+2. any caller NaN anywhere in the complete numeric request;
+3. otherwise any caller infinity anywhere in the complete numeric request;
+4. finite Mach or angle mathematical-domain violation;
+5. callback execution and callback status;
+6. successful callback-result validation.
+
+The complete numeric request is:
+
+    mach_number
+    alpha
+    beta
+    p_hat
+    q_hat
+    r_hat
+
+If any value is NaN, return `BBTC_STATUS_NAN_INPUT`, even when another request
+value is infinite.
+
+If no value is NaN and any is infinite, return
+`BBTC_STATUS_NONFINITE_INPUT`.
+
+After finiteness validation, negative Mach or out-of-range alpha/beta returns
+`BBTC_STATUS_OUTSIDE_DOMAIN`.
+
+Finite body-rate coordinates have no additional generic domain restriction.
+
+
+### 68.14 Exact-zero body-rate semantics
+
+Positive and negative floating-point zero have no distinct physical meaning for
+these coordinates.
+
+Before callback invocation, dispatch SHALL canonicalize each exact-zero
+body-rate field in its local request copy to positive zero.
+
+Nonzero rate signs SHALL be preserved exactly.
+
+
+### 68.15 Callback invocation semantics
+
+Rejected generic requests invoke the callback zero times.
+
+A request passing generic validation invokes the callback exactly once.
+
+The callback receives the accepted Mach value, read-only local angle/rate
+records, and a local result whose six coefficient fields are exact positive
+zero and whose applicability mask is
+`BBTC_APPLICABILITY_NONE_REPORTED`.
+
+Callback output is isolated from the caller's public result until complete
+validation succeeds.
+
+
+### 68.16 Callback failure and successful-output validation
+
+A non-success callback status SHALL propagate unchanged. Partial callback writes
+SHALL NOT escape.
+
+For successful callbacks, all six coefficients are validated before commit.
+
+Successful coefficient NaN returns `BBTC_STATUS_NAN_INPUT`.
+
+If no coefficient is NaN and any coefficient is infinite, return
+`BBTC_STATUS_NONFINITE_INPUT`.
+
+A successful result containing undefined applicability bits returns
+`BBTC_STATUS_OUTSIDE_DOMAIN`.
+
+Only a completely successful and validated result is committed.
+
+
+### 68.17 Applicability semantics
+
+EB4.2 SHALL reuse the existing applicability vocabulary and SHALL NOT add a new
+bit merely to mean "rate aware" or "rate independent".
+
+The dispatcher SHALL preserve defined callback applicability bits exactly.
+
+The generic boundary SHALL NOT infer a physical limitation that the concrete
+model did not report.
+
+
+### 68.18 Transactional output
+
+For every failure with nonnull `out_result`:
+
+    all six coefficient fields = exact positive zero
+    applicability_flags = BBTC_APPLICABILITY_NONE_REPORTED
+
+Only one complete final result commit occurs on success.
+
+
+### 68.19 Native scalar families
+
+Float remains native float, double remains native double, and long double
+remains native long double.
+
+EB4.2 SHALL NOT route float or long-double validation through double.
+
+Matching-family angle endpoint construction SHALL use matching-family
+operations.
+
+
+### 68.20 Determinism and side effects
+
+Generic dispatch SHALL be deterministic for identical request values and
+semantically identical provider state, reentrant, allocation-free, free of
+production I/O, free of process termination, free of mutable global production
+state, and free of retained request pointers.
+
+Arbitrary caller callbacks may have externally visible side effects; BBTC does
+not roll them back.
+
+Dispatch SHALL NOT retry a callback.
+
+
+### 68.21 Input/output overlap
+
+Unless separately accepted later, the provider descriptor, request objects,
+and public result storage are independent objects.
+
+Arbitrary overlap among the provider descriptor, aerodynamic angles,
+dimensionless body rates, and output result is unsupported.
+
+This rule is about caller-visible storage aliasing. It does not prevent the
+dispatcher from using private local copies internally.
+
+
+### 68.22 Legacy EB3 provider adapter
+
+EB4.2 SHALL provide an explicit adapter exposing an existing sealed EB3
+aerodynamic-coefficient provider through the new rate-aware boundary.
+
+The adapter provides interface compatibility only. It SHALL NOT invent
+rate-dependent physics.
+
+
+### 68.23 Legacy-adapter bind functions
+
+The intended public names are:
+
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_bind_legacy_float
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_bind_legacy_double
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_bind_legacy_long_double
+
+with the exact prototypes:
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_bind_legacy_float(
+        const bbtc_eb_aerodynamic_coefficient_provider_float_t*
+            legacy_provider,
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t*
+            out_provider
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_bind_legacy_double(
+        const bbtc_eb_aerodynamic_coefficient_provider_double_t*
+            legacy_provider,
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_t*
+            out_provider
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_bind_legacy_long_double(
+        const bbtc_eb_aerodynamic_coefficient_provider_long_double_t*
+            legacy_provider,
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_t*
+            out_provider
+    );
+
+
+### 68.24 Legacy binding semantics
+
+Binding SHALL NOT invoke the legacy callback.
+
+For nonnull `out_provider`, every failure leaves:
+
+    evaluate = NULL
+    context = NULL
+
+Null output, null legacy provider, or null legacy callback returns
+`BBTC_STATUS_INVALID_ARGUMENT`.
+
+A null nested legacy context remains valid when the legacy callback permits it.
+
+On success, the new descriptor's callback is BBTC's matching private adapter
+callback and its context is exactly the borrowed address of the supplied legacy
+provider descriptor.
+
+The caller SHALL keep that exact legacy descriptor object alive and
+semantically immutable for the adapted provider's lifetime.
+
+Copying the legacy descriptor to another object after binding does not retarget
+an already adapted provider; its context continues to refer to the original
+descriptor object supplied at bind time.
+
+The legacy descriptor and `out_provider` are independent objects. Arbitrary
+overlap between their storage is unsupported.
+
+Binding validates only the structural presence of the legacy descriptor and
+its callback. It does not invoke the callback and does not attempt to validate
+callback-specific context semantics.
+
+
+### 68.25 Legacy-adapter evaluation semantics
+
+Through valid EB4.2 dispatch, the adapter SHALL:
+
+1. receive an already validated rate-aware request;
+2. intentionally ignore the body-rate coordinate values;
+3. call the sealed matching EB3 provider dispatcher exactly once using Mach and
+   aerodynamic angles;
+4. propagate legacy failure unchanged;
+5. preserve all six successful coefficients exactly;
+6. preserve successful applicability metadata exactly; and
+7. add no additional physical interpretation.
+
+The adapter SHALL NOT reimplement a legacy coefficient law.
+
+
+### 68.26 Legacy-adapter rate independence
+
+For a deterministic legacy provider, fixed valid Mach and angles, and any two
+valid finite rate records `R1` and `R2`:
+
+    adapted_provider(M, angles, R1)
+        ==
+    adapted_provider(M, angles, R2)
+
+field-for-field on success.
+
+
+### 68.27 No automatic applicability penalty for legacy adaptation
+
+The adapter SHALL NOT automatically add
+`BBTC_APPLICABILITY_REQUESTED_EFFECT_APPROXIMATED` or any other bit merely
+because rates are ignored.
+
+A rate-independent model may be exactly the model the caller intended.
+
+Any applicability limitation returned by the legacy provider is preserved
+exactly.
+
+
+### 68.28 Rate-normalization provenance
+
+EB4.2 consumes the EB4.1 convention:
+
+    angular_rate * d / (2 * V)
+
+Concrete models using literature, CFD, tabular, empirical, or fitted rate
+derivatives SHALL verify the source normalization.
+
+Data defined against `angular_rate * d / V` is not numerically interchangeable
+with data defined against `angular_rate * d / (2 * V)` without explicit,
+documented conversion.
+
+The generic dispatcher SHALL NOT guess provenance or conversion.
+
+
+### 68.29 No generic aerodynamic law
+
+EB4.2 defines no formula such as:
+
+    C_l = C_l0 + C_l_p * p_hat
+    C_m = C_m0 + C_m_q * q_hat
+    C_n = C_n0 + C_n_r * r_hat
+
+Such laws MAY appear in a later separately accepted model.
+
+The generic provider SHALL NOT assume linearity, diagonal rate dependence, or
+absence of cross-coupling.
+
+
+### 68.30 No duplicate gyroscopic physics or spin state
+
+Ordinary rigid-body gyroscopic coupling remains owned by the sealed EB1.1 Euler
+equations.
+
+EB4.2 SHALL NOT add a synthetic generic gyroscopic force/moment.
+
+The sole propagated rotational-rate state remains B2 body angular velocity.
+EB4.2 SHALL NOT introduce duplicate RPM/spin state or hidden provider-owned spin
+history.
+
+
+### 68.31 Zero-translational-speed behavior remains deferred
+
+The EB4.2 dispatcher receives already-formed dimensionless body rates and does
+not evaluate normalization speed `V`.
+
+EB4.2 SHALL NOT claim that exact zero translational relative-air speed implies
+zero physical rotational aerodynamics.
+
+How later composition handles that case remains deferred.
+
+
+### 68.32 EB3.5 composition remains unchanged
+
+The sealed EB3.5 inertial aerodynamic composition and its structural-zero
+behavior remain unchanged in EB4.2.
+
+EB4.2 SHALL NOT edit EB3.5 merely to introduce the new provider abstraction.
+
+Rate-aware inertial aerodynamic composition belongs to a later EB4 milestone.
+
+
+### 68.33 No hidden dimensionalization or coefficient repair
+
+Rate-aware providers return dimensionless coefficients only.
+
+EB4.2 SHALL NOT multiply coefficients by dynamic pressure, reference geometry,
+density, velocity, or moment arm.
+
+The generic dispatcher SHALL NOT clamp, normalize, stabilize, or sanitize finite
+successful coefficients.
+
+The sealed EB3.4 dimensionalization layer remains authoritative when later
+composition consumes these coefficients.
+
+
+### 68.34 Dependency direction
+
+The EB4.2 public facility MAY depend on sealed public definitions for
+diagnostics/applicability, aerodynamic angles, aerodynamic coefficients and
+generic results, EB4.1 dimensionless body rates, and BBTC status.
+
+Sealed EB3 provider headers SHALL NOT be modified to depend on EB4.2.
+
+The new public facility SHALL be declared in:
+
+    include/bbtc/external_ballistics/body_rate_aerodynamic_coefficient_provider.h
+
+and exposed by the existing external-ballistics public umbrella header.
+
+The implementation SHALL reside in the external-ballistics production source
+set without requiring any EB3 source file to be rewritten.
+
+
+### 68.35 Implementation-style guidance
+
+Type-independent logic SHOULD use ordinary C helpers where that improves
+clarity.
+
+Logic that must exist identically for `float`, `double`, and `long double` MAY
+use the established BBTC native-family macro pattern.
+
+No scalar family may route through another.
+
+This guidance does not reopen sealed code.
+
+
+### 68.36 Required provider validation
+
+Certification SHALL cover every native family, including:
+
+- exact callback and dispatcher signatures;
+- frozen descriptor declaration order;
+- successful native dispatch;
+- null-context support;
+- required-pointer failures;
+- exact-zero public failure output;
+- global NaN-before-infinity precedence across all six request scalars;
+- Mach/angle boundaries;
+- no generic magnitude restriction on finite body rates;
+- exact Mach/alpha/beta preservation for valid requests, including signed-zero
+  representation where supplied;
+- exact-zero body-rate canonicalization before callback observation;
+- provider, angle, and body-rate input immutability;
+- exactly-once callback execution for valid requests;
+- zero callback execution for rejected requests;
+- zero callback-result entry state;
+- callback failure propagation;
+- successful coefficient NaN/infinity rejection;
+- invalid applicability-bit rejection and defined-bit preservation;
+- input immutability; and
+- deterministic repeated evaluation for deterministic callbacks.
+
+
+### 68.37 Required legacy-adapter validation
+
+Certification SHALL prove, in every native family:
+
+- binding invokes no legacy callback;
+- binding failures are transactional;
+- null legacy context remains supported when permitted;
+- successful binding preserves the exact borrowed legacy-provider address;
+- the original legacy descriptor lifetime requirement is tested and documented;
+- bind input/output storage independence is explicit;
+- adapted success exactly equals direct sealed EB3 provider success;
+- applicability metadata is preserved exactly;
+- arbitrary valid finite body-rate changes do not alter adapted output;
+- no applicability bit is added merely because rates are ignored;
+- legacy failure propagates unchanged; and
+- no scalar family routes through another.
+
+
+### 68.38 Existing regression and certification gates
+
+Existing sealed EB3 provider/composition tests SHALL remain green without
+changing their physical meaning.
+
+Before implementation seal, the complete suite SHALL pass:
+
+- normal supported build;
+- strict GCC warning-as-error build;
+- strict Clang warning-as-error build;
+- AddressSanitizer; and
+- UndefinedBehaviorSanitizer.
+
+Public C++ header-consumer compatibility SHALL remain green.
+
+No production build may depend on `-ffast-math` semantics.
+
+
+### 68.39 Red flags
+
+RED FLAG — DO NOT mutate the sealed EB3 callback prototype.
+
+RED FLAG — DO NOT force every aerodynamic model to become rate aware.
+
+RED FLAG — DO NOT create a duplicate coefficient-result record.
+
+RED FLAG — DO NOT add raw rigid-body state to the generic rate-aware provider.
+
+RED FLAG — DO NOT recompute EB4.1 rates inside the dispatcher.
+
+RED FLAG — DO NOT assume body rates are a complete universal damping state.
+
+RED FLAG — DO NOT invent a generic body-rate calibration interval.
+
+RED FLAG — DO NOT mark a legacy provider approximate merely because it ignores
+rates.
+
+RED FLAG — DO NOT add synthetic gyroscopic physics or duplicate spin state.
+
+RED FLAG — DO NOT change EB3.5 structural-zero behavior in EB4.2.
+
+RED FLAG — DO NOT solve zero-translational-speed rotational flow here.
+
+RED FLAG — DO NOT add damping, Magnus, atmosphere, Earth rotation, collision,
+or gameplay policy to this milestone.
+
+
+### 68.40 Deliberately deferred behavior
+
+EB4.2 does NOT implement:
+
+- baseline `C_l_p`, `C_m_q`, or `C_n_r` laws;
+- cross-rate derivatives;
+- aerodynamic-angle-rate derivatives;
+- combined dynamic damping derivatives;
+- Mach-dependent derivative tables;
+- projectile-specific derivative datasets;
+- Reynolds-dependent rotational aerodynamics;
+- Magnus force or moment;
+- yaw of repose;
+- stability-factor reporting;
+- launch spin derivation;
+- local distributed rotational surface flow;
+- viscous boundary-layer models;
+- CFD coupling;
+- rate-aware inertial aerodynamic composition;
+- final later-EB4 structural-zero behavior;
+- atmosphere profiles or humidity;
+- rotating reference frames or Earth-rotation effects;
+- adaptive integration;
+- collision;
+- Cubes of Honor adapter code; or
+- gameplay behavior.
+
+
+## 69. Acceptance criteria for EB4.2
+
+EB4.2 is contract-ready for production implementation only when:
+
+- contract version 0.14.0 has completed repository-grounded adversarial review
+  and has changed from `Draft` to `Accepted` before production implementation;
+- EB4.1 remains sealed at implementation commit
+  `a8413d0cbeb1c647b86abd0d57c89ae487c8538d`;
+- the sealed EB3 generic provider remains unchanged;
+- EB4.2 is additive rather than a mutation of EB3;
+- Mach, angle, and EB4.1 rate inputs are frozen;
+- the interface is explicitly not a universal complete unsteady-aero state;
+- exact body-rate provider callback typedef names/prototypes are frozen;
+- exact body-rate provider descriptor names/member order are frozen;
+- exact body-rate provider dispatcher names/prototypes are frozen;
+- existing result records and applicability vocabulary are reused;
+- no generic body-rate magnitude restriction is introduced;
+- request diagnostic precedence is frozen across all six numeric inputs;
+- exact-zero rate callback semantics are frozen;
+- valid-request exactly-once callback behavior is frozen;
+- rejected-request zero-callback behavior is frozen;
+- callback failure and malformed-success transactionality are frozen;
+- native scalar-family independence is frozen;
+- deterministic, reentrant, allocation-free, production-I/O-free semantics are
+  frozen;
+- request-retention and dispatch-object overlap policies are explicit;
+- valid Mach/alpha/beta forwarding semantics are frozen without new signed-zero
+  canonicalization;
+- exact legacy-adapter bind names/prototypes are frozen;
+- legacy binding invokes no callback and stores no provider copy;
+- legacy borrowed-lifetime requirements identify the exact original descriptor
+  object that must remain alive;
+- legacy bind input/output overlap is unsupported and explicit;
+- legacy coefficient/applicability preservation is frozen;
+- adapter rate independence is tested;
+- the adapter invents no applicability penalty for rate independence;
+- rate-normalization provenance remains mandatory for later concrete models;
+- no aerodynamic damping law is embedded in the generic provider;
+- no synthetic gyroscopic physics or duplicate propagated spin state is added;
+- zero-translational-speed rotational aerodynamics remain deferred;
+- sealed EB3.5 structural-zero behavior remains unchanged;
+- existing EB3 regression tests remain green;
+- new provider/adapter tests cover accepted semantics in all native families;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required; and
 - no production implementation begins until this exact cumulative contract has
   been accepted, committed, hashed, and tagged.
