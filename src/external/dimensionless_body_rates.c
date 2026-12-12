@@ -28,8 +28,8 @@
  *         * 2^(e_omega + e_d - e_V - 1)
  *
  * The significand arithmetic stays in a small, safe interval. The exponent is
- * accumulated separately in `intmax_t`, then `scalbn*()` performs the final
- * native-family reconstruction. This is an algebraic reformulation of the
+ * accumulated separately without signed overflow, then `ldexp*()` performs
+ * native-family power-of-two reconstruction. This is an algebraic reformulation of the
  * sealed equation, not a different physical model.
  *
  * A zero angular-rate component is handled before decomposition. That matters:
@@ -52,7 +52,7 @@
 /**
  * @brief Classification of the final power-of-two reconstruction exponent.
  *
- * EB4.1 ultimately calls `scalbn*()`, whose exponent argument has type `int`.
+ * EB4.1 ultimately calls `ldexp*()`, whose exponent argument has type `int`.
  * The mathematical exponent assembled from several `frexp*()` results may lie
  * above, within, or below that range.
  */
@@ -262,7 +262,7 @@ bbtc_eb_combine_reconstruction_exponent(
  *
  * The macro shares control-flow structure, but every expansion performs its
  * arithmetic in the supplied native scalar type and calls the matching
- * `fabs*`, `frexp*`, and `scalbn*` functions. No family routes values through
+ * `fabs*`, `frexp*`, and `ldexp*` functions. No family routes values through
  * another precision family.
  */
 #define BBTC_EB_DEFINE_DIMENSIONLESS_BODY_RATE_FAMILY(                         \
@@ -272,7 +272,7 @@ bbtc_eb_combine_reconstruction_exponent(
     RESULT_T,                                                                   \
     FABS_FN,                                                                    \
     FREXP_FN,                                                                   \
-    SCALBN_FN                                                                   \
+    LDEXP_FN                                                                    \
 )                                                                               \
     static bbtc_status_e                                                        \
     bbtc_eb_dimensionless_body_rate_component_##SUFFIX(                         \
@@ -350,7 +350,7 @@ bbtc_eb_combine_reconstruction_exponent(
             return BBTC_STATUS_SUCCESS;                                         \
         }                                                                       \
                                                                                 \
-        const SCALAR magnitude = SCALBN_FN(                                     \
+        const SCALAR magnitude = LDEXP_FN(                                      \
             normalized_mantissa,                                                \
             final_exponent                                                      \
         );                                                                      \
@@ -478,7 +478,7 @@ BBTC_EB_DEFINE_DIMENSIONLESS_BODY_RATE_FAMILY(float,
                                               bbtc_eb_dimensionless_body_rates_float_t,
                                               fabsf,
                                               frexpf,
-                                              scalbnf
+                                              ldexpf
 )
 
 BBTC_EB_DEFINE_DIMENSIONLESS_BODY_RATE_FAMILY(double,
@@ -487,7 +487,7 @@ BBTC_EB_DEFINE_DIMENSIONLESS_BODY_RATE_FAMILY(double,
                                               bbtc_eb_dimensionless_body_rates_double_t,
                                               fabs,
                                               frexp,
-                                              scalbn
+                                              ldexp
 )
 
 BBTC_EB_DEFINE_DIMENSIONLESS_BODY_RATE_FAMILY(long_double,
@@ -496,7 +496,7 @@ BBTC_EB_DEFINE_DIMENSIONLESS_BODY_RATE_FAMILY(long_double,
                                               bbtc_eb_dimensionless_body_rates_long_double_t,
                                               fabsl,
                                               frexpl,
-                                              scalbnl
+                                              ldexpl
 )
 
 #undef BBTC_EB_DEFINE_DIMENSIONLESS_BODY_RATE_FAMILY
