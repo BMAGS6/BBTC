@@ -14,9 +14,10 @@
  * basic-model provider adapter, EB3.5 full inertial aerodynamic derivative
  * composition, EB4.1 dimensionless body-rate kinematics, and the EB4.2
  * body-rate aerodynamic-coefficient provider boundary plus legacy-provider
- * adapter, and the EB4.3 baseline body-axis rotational-damping contribution
- * model. Rate-aware coefficient composition, rate-aware inertial composition,
- * and non-inertial reference-frame acceleration remain later checkpoints.
+ * adapter, the EB4.3 baseline body-axis rotational-damping contribution model,
+ * and EB4.4 ordered rate-aware coefficient composition. Rate-aware inertial
+ * composition and non-inertial reference-frame acceleration remain later
+ * checkpoints.
  */
 
 #ifndef BBTC_EXTERNAL_BALLISTICS_H
@@ -26,6 +27,7 @@
 #include <bbtc/external_ballistics/aerodynamic_coefficients.h>
 #include <bbtc/external_ballistics/aerodynamic_coefficient_provider.h>
 #include <bbtc/external_ballistics/body_rate_aerodynamic_coefficient_provider.h>
+#include <bbtc/external_ballistics/body_rate_aerodynamic_coefficient_composition.h>
 #include <bbtc/external_ballistics/aerodynamic_force_moment.h>
 #include <bbtc/external_ballistics/baseline_rotational_damping_model.h>
 #include <bbtc/external_ballistics/basic_aerodynamic_model.h>

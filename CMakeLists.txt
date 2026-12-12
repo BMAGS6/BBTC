@@ -34,6 +34,7 @@ add_library(
     include/bbtc/external_ballistics/aerodynamic_coefficient_provider.h
     include/bbtc/external_ballistics/baseline_rotational_damping_model.h
     include/bbtc/external_ballistics/body_rate_aerodynamic_coefficient_provider.h
+    include/bbtc/external_ballistics/body_rate_aerodynamic_coefficient_composition.h
     include/bbtc/external_ballistics/aerodynamic_force_moment.h
     include/bbtc/external_ballistics/basic_aerodynamic_model.h
     include/bbtc/external_ballistics/basic_aerodynamic_model_provider.h
@@ -80,6 +81,7 @@ add_library(
     src/external/aerodynamic_angles.c
     src/external/aerodynamic_coefficient_provider.c
     src/external/body_rate_aerodynamic_coefficient_provider.c
+    src/external/body_rate_aerodynamic_coefficient_composition.c
     src/external/aerodynamic_force_moment.c
     src/external/basic_aerodynamic_model.c
     src/external/basic_aerodynamic_model_provider.c
