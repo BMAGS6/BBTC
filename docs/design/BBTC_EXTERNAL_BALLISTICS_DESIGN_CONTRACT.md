@@ -1,10 +1,10 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.15.0
+**Contract version:** 0.16.0
 
-**Project phase:** EB4.3
+**Project phase:** EB4.4
 
-**Applies to:** `rewrite/eb4_3_baseline_rotational_damping_v1`
+**Applies to:** `rewrite/eb4_4_rate_aware_coefficient_composition_v1`
 
 **Status:** Accepted
 
@@ -15499,4 +15499,653 @@ EB4.3 is contract-ready for production implementation only when:
 - normal, strict GCC, strict Clang, AddressSanitizer, and
   UndefinedBehaviorSanitizer gates remain required; and
 - no EB4.3 production implementation begins until this exact cumulative
+  contract has been accepted, committed, hashed, and tagged.
+
+## 72. EB4.4 rate-aware aerodynamic-coefficient composition contract
+
+### 72.1 Purpose and scope
+
+EB4.4 introduces a reusable binary composition primitive for the sealed EB4.2
+body-rate-aware aerodynamic-coefficient provider boundary.
+
+The composition law is deliberately generic. It combines the complete
+six-component coefficient result of one valid EB4.2 provider with the complete
+six-component coefficient result of a second valid EB4.2 provider.
+
+EB4.4 is the first milestone that permits the sealed EB3 static/base
+coefficient law and the sealed EB4.3 rotational-damping contribution to be
+combined into one rate-aware coefficient result. That use case motivates the
+milestone, but the public composition primitive SHALL NOT hard-code knowledge
+of either concrete model.
+
+EB4.4 SHALL NOT yet insert the rate-aware composed provider into the complete
+inertial aerodynamic derivative path. That integration and its structural-zero
+policy remain later EB4 work.
+
+
+### 72.2 Sealed implementation lineage
+
+EB4.4 begins from the remotely sealed EB4.3 implementation:
+
+    e5ba475caf2a9bed067b3d997638793cb45542ac
+    eb4.3-implemented-20261212
+
+The accepted EB4.3 contract remains:
+
+    54373493e8fdbd174ae747d5e10126d7f64dd086
+    eb4.3-accepted-20261212
+
+The current corrected EB4.1 implementation lineage remains:
+
+    5bdf4354cb3ff511d0a09ce63699380dec455a3f
+    eb4.1-implemented-v2-20261212
+
+EB4.4 SHALL NOT alter the sealed EB3 generic provider, EB4.1 dimensionless-rate
+definitions, EB4.2 rate-aware provider boundary, or EB4.3 damping law.
+
+
+### 72.3 Generic binary composition architecture
+
+The EB4.4 primitive SHALL compose exactly two EB4.2 body-rate-aware coefficient
+providers.
+
+The two operands are named conceptually:
+
+    first_provider
+    second_provider
+
+The composer SHALL NOT assign physical roles such as "static", "damping",
+"Magnus", "base", "correction", or "primary" to either operand.
+
+The mathematical operation is component-wise addition.
+
+The operational evaluation order is nevertheless ordered and externally
+observable:
+
+    first_provider
+    then second_provider
+
+This order is part of the public contract because provider callbacks may have
+observable side effects.
+
+The composer SHALL NOT reorder, parallelize, deduplicate, merge, or otherwise
+change that callback order.
+
+
+### 72.4 Intended static-plus-damping use
+
+The intended first use is:
+
+1. expose a sealed EB3 rate-independent coefficient provider through the sealed
+   EB4.2 legacy adapter;
+2. expose the sealed EB4.3 damping model through its EB4.2 provider binding;
+3. store those two EB4.2 descriptors as the first and second operands of the
+   EB4.4 composition record; and
+4. evaluate or bind the resulting composition as one EB4.2 provider.
+
+EB4.4 SHALL NOT add a second special path that accepts the older EB3 provider
+type directly.
+
+The existing EB4.2 legacy adapter is the sole compatibility bridge required for
+a rate-independent EB3 provider.
+
+
+### 72.5 Public composition records
+
+EB4.4 SHALL define:
+
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_float_t
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_double_t
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_long_double_t
+
+Each record contains, in this exact declaration order:
+
+    first_provider
+    second_provider
+
+with both members using the matching sealed EB4.2 provider descriptor type.
+
+The native-float shape is exactly:
+
+    typedef struct
+        bbtc_eb_body_rate_aerodynamic_coefficient_composition_float_t
+    {
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t
+            first_provider;
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t
+            second_provider;
+    }
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_float_t;
+
+with equivalent native `double` and `long double` records.
+
+
+### 72.6 Descriptor ownership and lifetime
+
+The composition record owns its two provider descriptor values by value.
+
+Copying a provider descriptor into the composition record copies only:
+
+    evaluate
+    context
+
+It does not clone, own, retarget, or extend the lifetime of any object reached
+through `context`.
+
+Every nested context therefore remains borrowed according to the lifetime rules
+of the provider that created it.
+
+A copied EB4.2 legacy-adapter descriptor continues to borrow the exact original
+legacy EB3 provider descriptor required by the sealed EB4.2 adapter contract.
+
+A copied EB4.3 descriptor continues to borrow the exact EB4.3 model object
+required by the sealed EB4.3 binding contract.
+
+The caller SHALL keep every required nested context object alive and
+semantically valid for every evaluation that may reach it.
+
+
+### 72.7 Composition validation
+
+EB4.4 SHALL define exactly:
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_validate_float(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_composition_float_t*
+            composition
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_validate_double(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_composition_double_t*
+            composition
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_validate_long_double(
+        const
+            bbtc_eb_body_rate_aerodynamic_coefficient_composition_long_double_t*
+            composition
+    );
+
+These function names, parameter types, parameter order, and pointer
+qualifications are frozen by EB4.4.
+
+Validation is structural and has this deterministic precedence:
+
+1. null composition pointer -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. null `first_provider.evaluate` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+3. null `second_provider.evaluate` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+4. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+A null nested provider `context` is valid at the generic EB4.4 layer because a
+particular provider callback may legitimately permit a null context.
+
+Validation invokes neither nested callback.
+
+Validation does not attempt to inspect an opaque nested context.
+
+
+### 72.8 Public direct evaluators
+
+EB4.4 SHALL define exactly:
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_evaluate_float(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_composition_float_t*
+            composition,
+        float mach_number,
+        const bbtc_eb_aerodynamic_angles_float_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_float_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_float_t* out_result
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_evaluate_double(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_composition_double_t*
+            composition,
+        double mach_number,
+        const bbtc_eb_aerodynamic_angles_double_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_double_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_double_t* out_result
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_evaluate_long_double(
+        const
+            bbtc_eb_body_rate_aerodynamic_coefficient_composition_long_double_t*
+            composition,
+        long double mach_number,
+        const bbtc_eb_aerodynamic_angles_long_double_t* aerodynamic_angles,
+        const bbtc_eb_dimensionless_body_rates_long_double_t*
+            dimensionless_body_rates,
+        bbtc_eb_aerodynamic_coefficient_result_long_double_t* out_result
+    );
+
+These function names, parameter types, parameter order, and pointer
+qualifications are frozen by EB4.4.
+
+The evaluator SHALL NOT recompute Mach, aerodynamic angles, dimensional angular
+velocity, relative-air speed, or EB4.1 dimensionless body-rate coordinates.
+
+
+### 72.9 Direct-evaluator transaction boundary and precedence
+
+For each native scalar family, direct composition evaluation SHALL use this
+procedure:
+
+1. null `out_result` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. null `composition`, `aerodynamic_angles`, or `dimensionless_body_rates`
+   -> `BBTC_STATUS_INVALID_ARGUMENT`, with nonnull output cleared;
+3. copy the complete composition record, aerodynamic-angle record, and
+   dimensionless-body-rate record into local storage before modifying caller
+   output;
+4. clear caller output to the exact failure-state result;
+5. structurally validate both copied provider descriptors using Section 72.7;
+6. evaluate the copied `first_provider` through the sealed matching EB4.2
+   dispatcher;
+7. if the first dispatch fails, propagate its exact status and do not evaluate
+   the second provider;
+8. evaluate the copied `second_provider` through the sealed matching EB4.2
+   dispatcher;
+9. if the second dispatch fails, propagate its exact status;
+10. add the two successful coefficient results according to Section 72.11;
+11. combine applicability metadata according to Section 72.12; and
+12. commit the complete result exactly once.
+
+The composer relies on the sealed EB4.2 dispatcher for the complete numeric
+request validation, callback-success validation, and callback transaction
+boundary of each nested provider.
+
+For the public direct composition evaluator, composition-structure validation
+therefore precedes nested numeric request validation. For example, a null
+`second_provider.evaluate` produces `BBTC_STATUS_INVALID_ARGUMENT` before the
+first nested dispatcher is called, even if the supplied numeric request also
+contains NaN, infinity, or an out-of-domain finite value.
+
+This direct-evaluator precedence does not redefine the sealed EB4.2 dispatcher.
+
+When a composition has first been bound as an EB4.2 provider, the outer sealed
+EB4.2 dispatcher validates the numeric request before it invokes the composition
+callback. Therefore a malformed numeric request may be rejected by that outer
+dispatcher without the direct composition evaluator being entered at all.
+
+This difference for deliberately invalid combinations of composition structure
+and request data is intentional. Section 72.19 equivalence applies only to a
+successfully bound structurally valid composition and a request that reaches
+the composition callback.
+
+EB4.4 SHALL NOT independently invent a second Mach/angle/body-rate numeric
+request-validation policy.
+
+
+### 72.10 Callback observability and failure sequencing
+
+For a structurally valid composition:
+
+- the first provider is evaluated before the second provider;
+- after the direct composition evaluator has passed its own structural checks,
+  a request rejected by the first nested EB4.2 dispatcher before nested
+  callback invocation results in zero nested provider callbacks;
+- when the first nested callback is invoked and fails, the second provider is
+  not evaluated;
+- when the first provider succeeds, the second provider is evaluated exactly
+  once;
+- when the second provider fails, the first provider's external side effects,
+  if any, are not and cannot be rolled back; and
+- caller output still remains the exact failure-state result on every failure.
+
+Transactionality applies to BBTC output state. It does not imply rollback of
+arbitrary external side effects performed by caller-supplied callbacks.
+
+The generic composer SHALL NOT retry a provider callback.
+
+
+### 72.11 Coefficient composition law
+
+Let the successful first-provider result be:
+
+    A = (A_X, A_Y, A_Z, A_l, A_m, A_n)
+
+and the successful second-provider result be:
+
+    B = (B_X, B_Y, B_Z, B_l, B_m, B_n)
+
+The composed coefficient result is exactly:
+
+    C_X = A_X + B_X
+    C_Y = A_Y + B_Y
+    C_Z = A_Z + B_Z
+    C_l = A_l + B_l
+    C_m = A_m + B_m
+    C_n = A_n + B_n
+
+All six additions SHALL occur in the matching native scalar family.
+
+No addition may route through another floating family or through an
+extended-precision accumulator that changes the public family semantics.
+
+The composer SHALL NOT:
+
+- weight either provider;
+- clamp a coefficient;
+- average coefficients;
+- apply a sign convention;
+- infer that one provider is a correction to another;
+- transform coefficient axes; or
+- perform dimensionalization.
+
+If any one of the six additions generates a nonfinite result from two successful
+finite provider results, composition SHALL fail with
+`BBTC_STATUS_NUMERICAL_FAILURE`.
+
+If a composed coefficient is exactly zero, it SHALL be canonicalized to exact
+positive zero before public commit.
+
+Unavoidable final underflow to zero MAY succeed and SHALL produce canonical
+positive zero.
+
+
+### 72.12 Applicability composition
+
+On successful coefficient composition, applicability is exactly:
+
+    first_result.applicability_flags
+    |
+    second_result.applicability_flags
+
+EB4.4 SHALL preserve every defined applicability bit reported by either nested
+provider.
+
+EB4.4 SHALL NOT automatically add:
+
+    BBTC_APPLICABILITY_MODEL_COMBINATION_UNVALIDATED
+
+merely because two providers were composed.
+
+That flag has the semantic meaning that the selected model combination lacks
+experimental validation. The generic composer has no evidence from which to
+infer that fact.
+
+Likewise, EB4.4 SHALL NOT automatically add or remove any other applicability
+bit.
+
+A caller or concrete higher-level model that possesses combination-validation
+knowledge may represent that knowledge through an explicitly reviewed later
+mechanism; the generic algebraic composer SHALL NOT fabricate it.
+
+
+### 72.13 Repeated providers
+
+The first and second provider descriptors MAY be equal and MAY ultimately refer
+to the same callback and context.
+
+EB4.4 SHALL NOT deduplicate them.
+
+If the same provider is supplied twice, the ordinary contract is therefore:
+
+    evaluate it as the first provider;
+    if successful, evaluate it again as the second provider;
+    add the two returned coefficient results.
+
+This behavior is intentional and follows the generic ordered binary-composition
+model.
+
+
+### 72.14 Binary nesting and N-provider composition
+
+EB4.4 itself is binary.
+
+A caller MAY construct a finite N-provider model by explicitly nesting valid
+EB4.4 composition providers.
+
+For example:
+
+    (A + B) + C
+
+and:
+
+    A + (B + C)
+
+are distinct explicit evaluation trees.
+
+EB4.4 SHALL NOT claim that those two trees are bitwise equivalent.
+
+Finite-precision addition grouping and callback side effects may make the
+difference externally observable.
+
+The implementation SHALL NOT flatten or reassociate a nested composition tree.
+
+This binary design avoids mandatory dynamic allocation and keeps grouping,
+callback order, and floating-point arithmetic explicit.
+
+EB4.4 does not promise support for unbounded nesting depth. Every nested
+composition evaluation consumes ordinary execution resources, including call
+stack. A finite acyclic composition tree must remain within the execution
+resource limits of the target environment.
+
+
+### 72.15 Cyclic composition is unsupported
+
+A composition graph MUST be acyclic.
+
+A caller SHALL NOT create direct or indirect recursion in which a composition
+provider eventually reaches itself again through one of its nested provider
+contexts.
+
+EB4.4 is not required to detect such a cycle.
+
+Cyclic composition is outside the public contract because generic opaque
+provider contexts do not permit reliable graph-cycle detection and recursive
+evaluation would not represent a finite coefficient-composition expression.
+
+
+### 72.16 Direct-evaluator ownership and overlap
+
+The direct evaluator borrows its composition and request records only for the
+duration of the call.
+
+It retains no caller pointer and mutates no caller-owned input.
+
+Storage overlap among:
+
+    composition
+    aerodynamic_angles
+    dimensionless_body_rates
+    out_result
+
+is unsupported.
+
+The local-copy-before-output-clear rule from Section 72.9 does not convert
+otherwise unsupported overlap into a public guarantee.
+
+
+### 72.17 Provider binding
+
+EB4.4 SHALL expose a valid composition through the sealed EB4.2 body-rate-aware
+provider boundary.
+
+The public binding functions SHALL be exactly:
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_provider_bind_float(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_composition_float_t*
+            composition,
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t* out_provider
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_provider_bind_double(
+        const bbtc_eb_body_rate_aerodynamic_coefficient_composition_double_t*
+            composition,
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_double_t*
+            out_provider
+    );
+
+    bbtc_status_e
+    bbtc_eb_body_rate_aerodynamic_coefficient_composition_provider_bind_long_double(
+        const
+            bbtc_eb_body_rate_aerodynamic_coefficient_composition_long_double_t*
+            composition,
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_long_double_t*
+            out_provider
+    );
+
+These function names, parameter types, parameter order, and pointer
+qualifications are frozen by EB4.4.
+
+Binding:
+
+- requires nonnull output storage;
+- initializes available output storage to an all-null provider descriptor before
+  later validation;
+- requires a nonnull composition record;
+- structurally validates the composition without invoking either nested
+  callback;
+- performs no allocation;
+- copies no nested context object;
+- returns a provider whose `context` is exactly the supplied composition-record
+  address; and
+- requires that exact composition record to remain alive and semantically
+  immutable while the bound provider may be evaluated.
+
+Storage overlap between the input composition record and `out_provider` is
+unsupported.
+
+
+### 72.18 Bound-provider callback semantics
+
+The private callback installed by Section 72.17 SHALL delegate to the matching
+public direct composition evaluator.
+
+It SHALL NOT implement a second coefficient-addition law.
+
+It SHALL propagate direct-evaluator failure unchanged.
+
+It SHALL preserve all six successful composed coefficient fields and the
+composed applicability mask exactly.
+
+Evaluation through the public EB4.2 dispatcher remains subject to the sealed
+EB4.2 outer request validation and transaction boundary.
+
+
+### 72.19 Provider/direct equivalence
+
+For a successfully bound composition that remains alive, acyclic, and
+semantically immutable, and for a request that reaches the bound composition
+callback under the sealed EB4.2 dispatcher rules:
+
+    direct composition result
+    ==
+    bound-provider composition result
+
+for status, all six coefficient values, and applicability metadata.
+
+No equivalence requirement is imposed for a request rejected by the outer EB4.2
+dispatcher before the composition callback is reached.
+
+Likewise, no direct/provider equivalence claim is made for a structurally
+invalid composition, because successful binding itself requires structural
+validity.
+
+
+### 72.20 Determinism, allocation, and I/O
+
+EB4.4 itself SHALL be:
+
+- reentrant;
+- free of mutable global state;
+- allocation-free;
+- production-I/O-free;
+- free of process termination;
+- free of retained request pointers; and
+- deterministic in its own evaluation order and arithmetic.
+
+Caller-supplied provider callbacks may have externally visible state or side
+effects as already permitted by the generic provider architecture. EB4.4 SHALL
+not hide, retry, or reorder such effects.
+
+
+### 72.21 Deferred work
+
+EB4.4 explicitly defers:
+
+- integration of the composed rate-aware provider into the complete inertial
+  aerodynamic derivative path;
+- the final rate-aware structural-zero policy;
+- rotational-aerodynamic behavior at exact zero translational relative-air
+  speed;
+- arrays or dynamically sized lists of coefficient providers;
+- weighted or blended coefficient composition;
+- automatic model-selection logic;
+- automatic experimental-validation claims for model combinations;
+- Magnus force or moment;
+- additional spin-coupled force/moment laws;
+- angle-of-attack-rate or sideslip-rate effects;
+- unsteady aerodynamic history;
+- derivative interpolation or tables; and
+- projectile-specific higher-fidelity rotational-aerodynamic data.
+
+
+## 73. Acceptance criteria for EB4.4
+
+EB4.4 is contract-ready for production implementation only when:
+
+- contract version 0.16.0 has completed repository-grounded adversarial review
+  and has changed from `Draft` to `Accepted` before production implementation;
+- the parent is the remotely sealed EB4.3 implementation
+  `e5ba475caf2a9bed067b3d997638793cb45542ac`;
+- the EB4.3 implementation tag remains immutable;
+- the sealed EB3 provider, EB4.1 coordinates, EB4.2 provider boundary, and EB4.3
+  damping law remain unchanged;
+- the primitive is frozen as a generic ordered binary EB4.2-provider composer;
+- the intended static-plus-damping construction uses the existing EB4.2 legacy
+  adapter rather than a special EB3 composition path;
+- exact public composition-record names, member names, types, and declaration
+  order are frozen;
+- nested provider descriptors are owned by value while their contexts retain
+  their original borrowed-lifetime semantics;
+- exact composition validator prototypes and structural precedence are frozen;
+- exact direct evaluator prototypes are frozen;
+- direct structural-validation precedence versus bound-provider outer request
+  validation is explicit;
+- the direct evaluator delegates nested request/callback validation to the
+  sealed EB4.2 dispatcher;
+- first-then-second callback order is frozen and tested;
+- first-failure and second-failure callback-count semantics are frozen;
+- output transactionality is distinguished from external callback-side-effect
+  rollback;
+- all six component-wise native-family addition equations are frozen;
+- generated nonfinite coefficient sums fail with
+  `BBTC_STATUS_NUMERICAL_FAILURE`;
+- exact-zero composed coefficients are canonical positive zero;
+- successful applicability metadata is exactly the bitwise OR of nested
+  applicability masks;
+- the composer does not fabricate
+  `BBTC_APPLICABILITY_MODEL_COMBINATION_UNVALIDATED`;
+- identical first/second providers are permitted and are evaluated twice;
+- finite binary nesting is supported without flattening or reassociation;
+- no unbounded nesting-depth guarantee is implied;
+- cyclic composition is explicitly unsupported;
+- direct-evaluator ownership and overlap rules are explicit;
+- exact provider-binding prototypes and borrowed composition-record lifetime
+  are frozen;
+- binding invokes no nested callback;
+- the bound callback delegates to the direct evaluator;
+- direct/provider equivalence is frozen for requests that reach the callback;
+- no mandatory allocation, production I/O, process termination, mutable global
+  state, or retained request storage is introduced;
+- tests cover all three native scalar families;
+- tests cover ordinary static-plus-damping composition through the legacy
+  adapter plus EB4.3 provider;
+- tests cover arbitrary two-provider component addition, applicability OR,
+  signed-zero canonicalization, final overflow, identical providers, nested
+  composition, callback order, callback counts, callback failures, fail-closed
+  output, binding, lifetimes, and direct/provider equivalence;
+- public C and C++ header consumers remain green;
+- normal, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required; and
+- no EB4.4 production implementation begins until this exact cumulative
   contract has been accepted, committed, hashed, and tagged.
