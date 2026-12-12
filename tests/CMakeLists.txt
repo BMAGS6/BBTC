@@ -916,6 +916,31 @@ add_test(
 
 
 add_executable(
+    bbtc_test_eb_baseline_rotational_damping_model
+    test_eb_baseline_rotational_damping_model.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_baseline_rotational_damping_model
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_baseline_rotational_damping_model
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_baseline_rotational_damping_model
+    COMMAND bbtc_test_eb_baseline_rotational_damping_model
+)
+
+
+add_executable(
     bbtc_test_eb_basic_aerodynamic_model_provider
     test_eb_basic_aerodynamic_model_provider.c
 )
