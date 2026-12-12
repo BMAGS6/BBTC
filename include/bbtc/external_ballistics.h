@@ -1,5 +1,5 @@
 /**
- * @file
+ * @file external_ballistics.h
  * @brief Umbrella header for BBTC's public external-ballistics API.
  *
  * This header intentionally exposes only external-ballistics facilities that
@@ -12,9 +12,11 @@
  * attitude-dependent aerodynamic force/moment construction, the EB3.5
  * generic aerodynamic-coefficient provider boundary, the BBTC-owned EB3.3
  * basic-model provider adapter, EB3.5 full inertial aerodynamic derivative
- * composition, and EB4.1 dimensionless body-rate kinematics. Spin-dependent
- * aerodynamic models and non-inertial reference-frame acceleration remain
- * later checkpoints.
+ * composition, EB4.1 dimensionless body-rate kinematics, and the EB4.2
+ * body-rate aerodynamic-coefficient provider boundary plus legacy-provider
+ * adapter. Concrete rate-dependent aerodynamic laws, rate-aware inertial
+ * composition, and non-inertial reference-frame acceleration remain later
+ * checkpoints.
  */
 
 #ifndef BBTC_EXTERNAL_BALLISTICS_H
@@ -23,6 +25,7 @@
 #include <bbtc/external_ballistics/aerodynamic_angles.h>
 #include <bbtc/external_ballistics/aerodynamic_coefficients.h>
 #include <bbtc/external_ballistics/aerodynamic_coefficient_provider.h>
+#include <bbtc/external_ballistics/body_rate_aerodynamic_coefficient_provider.h>
 #include <bbtc/external_ballistics/aerodynamic_force_moment.h>
 #include <bbtc/external_ballistics/basic_aerodynamic_model.h>
 #include <bbtc/external_ballistics/basic_aerodynamic_model_provider.h>
