@@ -45,6 +45,7 @@ add_library(
     include/bbtc/external_ballistics/environment_provider.h
     include/bbtc/external_ballistics/force_moment.h
     include/bbtc/external_ballistics/inertial_aerodynamic_provider.h
+    include/bbtc/external_ballistics/rate_aware_inertial_aerodynamic_provider.h
     include/bbtc/external_ballistics/inertial_constant_drag_provider.h
     include/bbtc/external_ballistics/inertial_vacuum.h
     include/bbtc/external_ballistics/inertial_vacuum_provider.h
@@ -93,6 +94,7 @@ add_library(
     src/external/environment_provider.c
     src/external/force_moment.c
     src/external/inertial_aerodynamic_provider.c
+    src/external/rate_aware_inertial_aerodynamic_provider.c
     src/external/inertial_constant_drag_provider.c
     src/external/inertial_vacuum.c
     src/external/inertial_vacuum_provider.c
