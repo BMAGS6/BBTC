@@ -17861,11 +17861,14 @@ EB4.6 is contract-ready for implementation only when:
 - no EB4.6 validation implementation begins until the accepted cumulative
   contract has been committed, hashed, tagged, pushed, and remotely verified.
 
-## 78. EB5.1 environment/atmosphere/wind provider composition — CONTRACT CANDIDATE V3
+## 78. EB5.1 environment/atmosphere/wind provider composition — ACCEPTED CONTRACT V3
 
-> **Status: unaccepted design candidate.** This section is not an implementation
-> authorization, accepted contract, or implementation seal. Adversarial review
-> must precede acceptance, commit, tag, and any production work.
+> **Status: accepted on 2026-12-14.** The architecture contract was accepted
+> at commit `06aa5fda0415b510f4da7213cf8c40740d251465` and annotated tag
+> `eb5.1-accepted-20261214`. Acceptance freezes the interface design but does
+> **not** attest to completion or validation of the production implementation.
+> This status correction is editorial and leaves the accepted technical contract
+> and acceptance tag unchanged.
 
 ### 78.1 Purpose and dependency boundary
 
@@ -17927,9 +17930,9 @@ model depend on game-specific types, weather code, I/O, or rendering. A model
 may own an explicit, immutable configuration value. Its public evaluation must
 be testable without an interactive simulation or host-owned callback.
 
-### 78.3 Proposed public headers and type families
+### 78.3 Public headers and type families
 
-This candidate proposes these new public headers under
+This accepted contract defines these public headers under
 `include/bbtc/external_ballistics/`:
 
 - `atmosphere_sample.h` — `bbtc_eb_atmosphere_sample_*_t` plus validator;
@@ -18015,9 +18018,9 @@ results. A null callback context is legal, and callbacks MUST accept repeated
 and out-of-order derivative-stage requests. The caller owns the context
 lifetime and any synchronization needed for shared mutable host state.
 
-### 78.5.1 Exact public type and function signatures (frozen candidate)
+### 78.5.1 Exact public type and function signatures (accepted)
 
-The following declarations are the proposed **literal** public API. They
+The following declarations are the accepted **literal** public API. They
 freeze parameter ordering and types; header documentation may be expanded
 without changing any declaration. Each header includes its dependencies, and
 public declarations have normal C linkage under C++ (`extern "C"`). The
@@ -18332,13 +18335,13 @@ are mandatory subsequent EB5 deliverables, with separate reviewed model
 contracts and independent numerical validation. A humidity-aware path is a
 required CoH cutover dependency.
 
-## 79. EB5.1 acceptance criteria — CONTRACT CANDIDATE V3
+## 79. EB5.1 contract acceptance criteria — ACCEPTED V3
 
-The EB5.1 architecture may be accepted only when adversarial review verifies:
+The EB5.1 contract was accepted after review against these criteria:
 
 - Every B4/B5/B7/EB2.1/EB3.5/EB4.5 compatibility claim is grounded by
   inspection of exact sealed source and tests.
-- The four proposed headers, three native scalar families, all proposed
+- The four accepted headers, three native scalar families, all specified
   record members, exact signatures in Section 78.5.1, and their diagnostic
   precedence have been agreed and frozen, without accidental C++ or ABI
   incompatibilities.
@@ -18375,7 +18378,7 @@ The EB5.1 architecture may be accepted only when adversarial review verifies:
 - The reviewed and accepted cumulative contract has been committed, tagged,
   pushed, and remotely verified **before** implementing EB5.1 production code.
 
-**Candidate V3 outstanding model-design questions (deferred):**
+**Outstanding model-design questions (deferred to later milestones):**
 
 1. What exact atmospheric scientific reference, layer structure, reference
    altitude/pressure convention, humidity definition and numerical domain
@@ -18387,4 +18390,5 @@ The EB5.1 architecture may be accepted only when adversarial review verifies:
    standalone B5 model adapter? Defer to the concrete-model contract; generic
    EB5.1 must not hard-code a planetary datum or world up-axis.
 
-**No acceptance, staging, implementation, or tag is implied by this text.**
+**Contract acceptance is recorded above; production implementation acceptance
+and its implementation tag require separate verification and sealing.**
