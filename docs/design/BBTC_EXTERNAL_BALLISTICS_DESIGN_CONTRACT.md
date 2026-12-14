@@ -17860,3 +17860,531 @@ EB4.6 is contract-ready for implementation only when:
   UndefinedBehaviorSanitizer gates remain required; and
 - no EB4.6 validation implementation begins until the accepted cumulative
   contract has been committed, hashed, tagged, pushed, and remotely verified.
+
+## 78. EB5.1 environment/atmosphere/wind provider composition — CONTRACT CANDIDATE V3
+
+> **Status: unaccepted design candidate.** This section is not an implementation
+> authorization, accepted contract, or implementation seal. Adversarial review
+> must precede acceptance, commit, tag, and any production work.
+
+### 78.1 Purpose and dependency boundary
+
+EB5.1 introduces reusable, allocation-free *atmosphere thermodynamics* and
+*local air-velocity (wind)* provider concepts and an optional composition that
+produces the sealed EB0.1-B4 environment sample through the sealed EB0.1-B5
+provider boundary.
+
+The generic BBTC library remains independent of any application. In particular,
+Cubes of Honor (CoH) is planned to use BBTC as its sole projectile-ballistics
+engine and, after a staged migration, as its authoritative physical-air-state
+calculation engine. CoH may continue to own map/weather authoring inputs,
+visual atmosphere, sky, and other rendering effects, but MUST NOT need to
+maintain a second pressure/temperature/density/sound-speed law alongside
+BBTC to operate its default physical atmosphere. The CoH-specific integration
+adapter belongs in CoH and must not introduce game types, dependencies, or
+proprietary code into the public BBTC library.
+
+The following sealed public semantics remain unchanged:
+
+- B4 environment sample representation, weak cross-field thermodynamic
+  validation, and exact-vacuum convention;
+- B5 sampling signature, native-family interface, callback dispatch,
+  output-zeroing rules, and status precedence;
+- B7 frame sampling and its separation from atmosphere and wind;
+- EB2.1 relative air, Mach, and dynamic pressure behavior;
+- EB3.5 legacy and EB4.5 rate-aware aerodynamic provider behavior;
+- B10/B11 interface and transactional integration behavior.
+
+EB5.1 MUST NOT require every application to use its new composition.
+An application that already produces a complete valid B4 sample MAY continue
+to expose a direct B5 provider without any EB5.1 composition. This extensibility
+is distinct from BBTC's own responsibility to ship and test a built-in model:
+custom providers are supported, but an external host is NOT required for the
+standalone library and future CLI to evaluate a supported atmosphere.
+
+### 78.2 Scope: architecture first, physical models later
+
+EB5.1 includes public native-family records, providers, validation, ordered
+composition, B5 binding, and tests. It DOES NOT yet implement a normative
+standard-atmosphere law, moist-air thermodynamic closure, wind profile,
+geographical geodesy, planetary gravity, or non-inertial equations of motion.
+
+**Mandatory downstream standalone capability:** The EB5 implementation program
+MUST deliver at least one BBTC-owned, self-contained physical atmosphere model,
+a documented baseline air-velocity/wind selection, an ordinary public sampling
+API, and B5 binding suitable for the standalone library and future CLI, without
+requiring CoH or another host application. EB5.2 is the required first built-in
+atmosphere-model checkpoint, not merely an optional proposal. A simple dry-air
+reference law can be an independently verifiable baseline, but it is NOT an
+adequate final replacement for CoH's current moist-air physical sampling.
+A separately reviewed humidity-aware capability MUST be available and validated
+before the default CoH thermodynamic cutover. Precise equations, scientific
+reference, altitude reference datum, ranges, humidity representation, and
+physical constants are subject to subsequent model contracts, not frozen here.
+
+No approved EB5.1 architecture API may make implementing the mandatory BBTC
+model depend on game-specific types, weather code, I/O, or rendering. A model
+may own an explicit, immutable configuration value. Its public evaluation must
+be testable without an interactive simulation or host-owned callback.
+
+### 78.3 Proposed public headers and type families
+
+This candidate proposes these new public headers under
+`include/bbtc/external_ballistics/`:
+
+- `atmosphere_sample.h` — `bbtc_eb_atmosphere_sample_*_t` plus validator;
+- `atmosphere_provider.h` — sampled thermodynamics provider and dispatcher;
+- `wind_provider.h` — sampled medium-velocity provider and dispatcher;
+- `environment_composition.h` — ordered composition and B5 binding.
+
+The external-ballistics umbrella header MUST expose those headers only after
+the EB5.1 implementation is accepted and ready to certify. Future BBTC-owned
+concrete model headers MUST be separately reviewed and MUST work through these
+same atmosphere/environment sample and B5 provider contracts.
+
+All symbols and stored scalars have three independent suffixes:
+`float`, `double`, and `long_double`. Every native-family callback, record,
+calculation, validation, and dispatch must remain in that family. The library
+must not promote or demote through another family to implement one family.
+No assumption about `long double` representation, floating radix, or cross-
+platform bitwise identity is permitted.
+
+### 78.4 Sample records and semantics
+
+Each `bbtc_eb_atmosphere_sample_*_t` contains exactly the following named
+fields, in the indicated declaration order:
+
+1. `temperature_k` — local absolute thermodynamic temperature (K);
+2. `absolute_pressure_pa` — local absolute static pressure (Pa);
+3. `air_density_kg_per_m3` — local medium mass density (kg/m^3);
+4. `speed_of_sound_m_per_s` — local acoustic propagation speed (m/s).
+
+No altitude, world position, time, humidity, wind, cached projection, or
+model-provenance field is added to that record. The record is a sampled value,
+not a model configuration or a claim of physical source.
+
+The sample validator MUST enforce B4-compatible scalar constraints:
+finite fields; `temperature_k > 0`; pressure, density and sound speed
+nonnegative; positive density implies strictly positive sound speed.
+It MUST NOT impose an equation of state, assume dry air, or repair input.
+Diagnostic precedence MUST be null pointer, any NaN across the complete
+record, any infinity across the complete record, then physical-domain failure.
+The validator is read-only.
+
+Canonical exact vacuum is temperature positive and finite, pressure zero,
+density zero, and sound speed zero. Just as in B4, noncanonical
+cross-field combinations (for example, zero density with nonzero pressure)
+are not rejected solely for failing an implicit equation of state.
+Model-specific providers MAY reject such combinations according to their
+separately documented model contracts.
+
+The wind provider's sampled value is a native-family `bbtc_eb_vec3_*_t`
+representing local atmospheric-medium velocity in the active world/reference
+frame, in metres per second. It is NOT the projectile-minus-air relative
+velocity; that remains the exclusive responsibility of EB2.1. The wind
+sample MUST have all finite components, with signed values allowed.
+
+### 78.5 Separate provider boundaries
+
+Each atmosphere-provider descriptor stores, in this order:
+
+1. `sample` — a matching native-family callback pointer;
+2. `context` — an unowned borrowed `const void*`, possibly null.
+
+Its callback takes `(context, position_world_m, time_s, out_atmosphere_sample)`.
+The position is the projectile center of mass in metres in BBTC's active
+world/reference axes; `time_s` is simulation time in seconds since the initial
+ballistic state. The wind descriptor has the same two fields and its callback
+takes `(context, position_world_m, time_s, out_air_velocity_world_m_per_s)`.
+
+Each provider has a public matching `..._sample_*` dispatcher. A nonnull
+output is set to the exact all-zero record/vector before further validation,
+and remains all-zero after any failure. Request precedence is:
+
+1. null provider, callback, position, or output => `INVALID_ARGUMENT`;
+2. any NaN across position and time => `NAN_INPUT`;
+3. any infinity across position and time => `NONFINITE_INPUT`;
+4. negative time => `OUTSIDE_DOMAIN`;
+5. callback exactly once;
+6. callback failure status propagated without translation;
+7. successful output checked by the corresponding sample validator;
+8. success commits the validated output; every failure leaves zero output.
+
+The dispatchers do not cache, interpolate, clamp, or reinterpret callback
+results. A null callback context is legal, and callbacks MUST accept repeated
+and out-of-order derivative-stage requests. The caller owns the context
+lifetime and any synchronization needed for shared mutable host state.
+
+### 78.5.1 Exact public type and function signatures (frozen candidate)
+
+The following declarations are the proposed **literal** public API. They
+freeze parameter ordering and types; header documentation may be expanded
+without changing any declaration. Each header includes its dependencies, and
+public declarations have normal C linkage under C++ (`extern "C"`). The
+concrete atmosphere record fields are specified in Section 78.4. The vector
+types and B5 environment-provider types are the already sealed public types.
+
+```c
+/* float family. */
+typedef bbtc_status_e (*bbtc_eb_atmosphere_provider_float_fn)(
+    const void* context, const bbtc_eb_vec3_float_t* position_world_m,
+    float time_s, bbtc_eb_atmosphere_sample_float_t* out_sample);
+typedef bbtc_status_e (*bbtc_eb_wind_provider_float_fn)(
+    const void* context, const bbtc_eb_vec3_float_t* position_world_m,
+    float time_s, bbtc_eb_vec3_float_t* out_air_velocity_world_m_per_s);
+typedef struct bbtc_eb_atmosphere_provider_float_t {
+    bbtc_eb_atmosphere_provider_float_fn sample;
+    const void* context;
+} bbtc_eb_atmosphere_provider_float_t;
+typedef struct bbtc_eb_wind_provider_float_t {
+    bbtc_eb_wind_provider_float_fn sample;
+    const void* context;
+} bbtc_eb_wind_provider_float_t;
+typedef struct bbtc_eb_environment_composition_float_t {
+    bbtc_eb_atmosphere_provider_float_t atmosphere;
+    bbtc_eb_wind_provider_float_t wind;
+} bbtc_eb_environment_composition_float_t;
+bbtc_status_e bbtc_eb_atmosphere_sample_validate_float(
+    const bbtc_eb_atmosphere_sample_float_t* sample);
+bbtc_status_e bbtc_eb_atmosphere_provider_sample_float(
+    const bbtc_eb_atmosphere_provider_float_t* provider,
+    const bbtc_eb_vec3_float_t* position_world_m,
+    float time_s, bbtc_eb_atmosphere_sample_float_t* out_sample);
+bbtc_status_e bbtc_eb_wind_provider_sample_float(
+    const bbtc_eb_wind_provider_float_t* provider,
+    const bbtc_eb_vec3_float_t* position_world_m,
+    float time_s, bbtc_eb_vec3_float_t* out_air_velocity_world_m_per_s);
+bbtc_status_e bbtc_eb_environment_composition_evaluate_float(
+    const bbtc_eb_environment_composition_float_t* composition,
+    const bbtc_eb_vec3_float_t* position_world_m,
+    float time_s, bbtc_eb_environment_sample_float_t* out_sample);
+bbtc_status_e bbtc_eb_environment_composition_bind_float(
+    const bbtc_eb_environment_composition_float_t* composition,
+    bbtc_eb_environment_provider_float_t* out_provider);
+
+/* double family. */
+typedef bbtc_status_e (*bbtc_eb_atmosphere_provider_double_fn)(
+    const void* context, const bbtc_eb_vec3_double_t* position_world_m,
+    double time_s, bbtc_eb_atmosphere_sample_double_t* out_sample);
+typedef bbtc_status_e (*bbtc_eb_wind_provider_double_fn)(
+    const void* context, const bbtc_eb_vec3_double_t* position_world_m,
+    double time_s, bbtc_eb_vec3_double_t* out_air_velocity_world_m_per_s);
+typedef struct bbtc_eb_atmosphere_provider_double_t {
+    bbtc_eb_atmosphere_provider_double_fn sample;
+    const void* context;
+} bbtc_eb_atmosphere_provider_double_t;
+typedef struct bbtc_eb_wind_provider_double_t {
+    bbtc_eb_wind_provider_double_fn sample;
+    const void* context;
+} bbtc_eb_wind_provider_double_t;
+typedef struct bbtc_eb_environment_composition_double_t {
+    bbtc_eb_atmosphere_provider_double_t atmosphere;
+    bbtc_eb_wind_provider_double_t wind;
+} bbtc_eb_environment_composition_double_t;
+bbtc_status_e bbtc_eb_atmosphere_sample_validate_double(
+    const bbtc_eb_atmosphere_sample_double_t* sample);
+bbtc_status_e bbtc_eb_atmosphere_provider_sample_double(
+    const bbtc_eb_atmosphere_provider_double_t* provider,
+    const bbtc_eb_vec3_double_t* position_world_m,
+    double time_s, bbtc_eb_atmosphere_sample_double_t* out_sample);
+bbtc_status_e bbtc_eb_wind_provider_sample_double(
+    const bbtc_eb_wind_provider_double_t* provider,
+    const bbtc_eb_vec3_double_t* position_world_m,
+    double time_s, bbtc_eb_vec3_double_t* out_air_velocity_world_m_per_s);
+bbtc_status_e bbtc_eb_environment_composition_evaluate_double(
+    const bbtc_eb_environment_composition_double_t* composition,
+    const bbtc_eb_vec3_double_t* position_world_m,
+    double time_s, bbtc_eb_environment_sample_double_t* out_sample);
+bbtc_status_e bbtc_eb_environment_composition_bind_double(
+    const bbtc_eb_environment_composition_double_t* composition,
+    bbtc_eb_environment_provider_double_t* out_provider);
+
+/* long double family. */
+typedef bbtc_status_e (*bbtc_eb_atmosphere_provider_long_double_fn)(
+    const void* context, const bbtc_eb_vec3_long_double_t* position_world_m,
+    long double time_s, bbtc_eb_atmosphere_sample_long_double_t* out_sample);
+typedef bbtc_status_e (*bbtc_eb_wind_provider_long_double_fn)(
+    const void* context, const bbtc_eb_vec3_long_double_t* position_world_m,
+    long double time_s, bbtc_eb_vec3_long_double_t* out_air_velocity_world_m_per_s);
+typedef struct bbtc_eb_atmosphere_provider_long_double_t {
+    bbtc_eb_atmosphere_provider_long_double_fn sample;
+    const void* context;
+} bbtc_eb_atmosphere_provider_long_double_t;
+typedef struct bbtc_eb_wind_provider_long_double_t {
+    bbtc_eb_wind_provider_long_double_fn sample;
+    const void* context;
+} bbtc_eb_wind_provider_long_double_t;
+typedef struct bbtc_eb_environment_composition_long_double_t {
+    bbtc_eb_atmosphere_provider_long_double_t atmosphere;
+    bbtc_eb_wind_provider_long_double_t wind;
+} bbtc_eb_environment_composition_long_double_t;
+bbtc_status_e bbtc_eb_atmosphere_sample_validate_long_double(
+    const bbtc_eb_atmosphere_sample_long_double_t* sample);
+bbtc_status_e bbtc_eb_atmosphere_provider_sample_long_double(
+    const bbtc_eb_atmosphere_provider_long_double_t* provider,
+    const bbtc_eb_vec3_long_double_t* position_world_m,
+    long double time_s, bbtc_eb_atmosphere_sample_long_double_t* out_sample);
+bbtc_status_e bbtc_eb_wind_provider_sample_long_double(
+    const bbtc_eb_wind_provider_long_double_t* provider,
+    const bbtc_eb_vec3_long_double_t* position_world_m,
+    long double time_s, bbtc_eb_vec3_long_double_t* out_air_velocity_world_m_per_s);
+bbtc_status_e bbtc_eb_environment_composition_evaluate_long_double(
+    const bbtc_eb_environment_composition_long_double_t* composition,
+    const bbtc_eb_vec3_long_double_t* position_world_m,
+    long double time_s, bbtc_eb_environment_sample_long_double_t* out_sample);
+bbtc_status_e bbtc_eb_environment_composition_bind_long_double(
+    const bbtc_eb_environment_composition_long_double_t* composition,
+    bbtc_eb_environment_provider_long_double_t* out_provider);
+
+```
+
+The atmosphere sample validator is public. The wind provider dispatcher's
+three-component finite check is internal; EB5.1 defines no independent public
+wind-vector validator and introduces no other public API. The composition
+record's field names and declaration order are exactly `atmosphere`, `wind`.
+
+All callback signatures return `bbtc_status_e`. Exact parameter types,
+constness, and field order are normative; symbol suffixes are literal, not
+macros in the installed headers. No implicit precision-family casts are
+permitted.
+
+### 78.6 Ordered complete-environment composition
+
+Each `bbtc_eb_environment_composition_*_t` stores by value one
+`bbtc_eb_atmosphere_provider_*_t`, followed by one
+`bbtc_eb_wind_provider_*_t`. Nested provider contexts remain borrowed.
+
+The direct composition evaluator MUST:
+
+1. If output is nonnull, establish the all-zero B4 sample on entry;
+2. validate nonnull composition, output and position; then check both nested
+   provider callback pointers before inspecting numeric request values;
+3. validate every position component and time with whole-request precedence:
+   any NaN, then any infinity, then negative time. Position components may be
+   positive, negative or zero; only time must be nonnegative;
+4. call atmosphere dispatch exactly once and fully validate its returned
+   thermodynamic sample;
+5. on atmosphere failure, return that exact status and DO NOT call wind;
+6. otherwise call wind dispatch exactly once and validate the returned vector;
+7. on wind failure, return that exact status, keeping zero complete output;
+8. build a local B4 environment sample, carrying the four atmosphere fields
+   and three wind-vector components without extra physical transformations;
+9. validate that assembled B4 sample with its sealed B4 validator;
+10. commit the entire B4 sample only on success, never partially.
+
+The ordering above is semantic: failures of the first provider take precedence
+before any wind result is observed. B4's NaN-before-infinity policy remains
+intact *within* a complete assembled B4 sample and within each new provider's
+own complete output. Composition does NOT promise global NaN precedence over
+provider outputs that were never evaluated.
+
+For zero-density atmosphere samples, wind is STILL evaluated under this
+composition contract. This makes callback ordering and failure visibility
+independent of atmospheric density. The final B4 sample may contain any
+finite air-velocity vector while density is zero. Downstream sealed EB2.1 and
+EB4.5 consumers retain their existing vacuum and structural-zero behavior.
+
+There is NO additional public standalone composition-validation function in
+EB5.1. `..._bind_*` validates the descriptor structure without sampling;
+`..._evaluate_*` validates structure and the complete request. Neither
+function may allocate, perform production I/O, or maintain hidden mutable
+state. This avoids an unsealed optional API that later callers might depend on.
+
+### 78.7 Binding to B5 and lifetime safety
+
+`bbtc_eb_environment_composition_bind_*` binds a valid composition to a
+normal `bbtc_eb_environment_provider_*_t` descriptor without sampling.
+The resulting B5 callback delegates to EB5.1's direct evaluator.
+
+- Binding stores the **exact address** of the caller-owned composition as the
+  B5 provider context; descriptors inside composition remain by value.
+- The composition and every borrowed context MUST outlive the B5 provider's
+  uses, including all intermediate RK4 stage evaluations.
+- A copied or moved composition is a distinct address and requires rebinding.
+- No hidden ownership, reference count, heap allocation, global cache, or
+  last-sampled result is allowed.
+- Binding with a nonnull output MUST first zero that provider descriptor and
+  leave it zero on failure; null output returns `INVALID_ARGUMENT`.
+- The binder checks composition, output and both nested callback pointers
+  for null; structural errors return `INVALID_ARGUMENT`, with no callbacks.
+- No provider sampling or numerical validation occurs during binding. The
+  request and complete sample are validated later at dispatch/evaluation.
+- Caller-provided input and output storage must not overlap; the API does not
+  attempt portable overlap detection or accept aliasing by unsupported casts.
+- B5's own sealed dispatch remains the sole consumer-facing B5 validation
+  boundary, even when the callback is implemented through EB5.1 composition.
+
+### 78.8 Arbitrary reference frames and altitude handling
+
+EB5.1 MUST NOT assume world +Y, world +Z, Earth radius, geodetic origin, or
+positive elevation along a fixed axis. Both new providers receive the same
+position and time already defined by B5. A specific atmosphere model or
+host adapter MAY convert that sample point into altitude, geodetic location,
+layer coordinates, or another model-specific argument using explicitly
+configured transformation state.
+
+Coordinate conversion MUST distinguish metres from voxel-grid units and
+MUST define any local integration-origin offset. Only a host-side adapter
+may translate a game's world-axis convention to the active BBTC reference
+frame. Wind vectors must be transformed as velocities, not positions. An
+atmosphere snapshot MUST NOT use camera altitude as a proxy for projectile
+altitude. A BBTC-owned standalone model MUST provide an explicit, documented
+height/altitude reference semantics without hard-coding any game's axes.
+Direct altitude sampling is a suitable standalone entry point; position/time
+adaptation to B5 may be an explicitly configured helper in a later contract.
+
+EB5.1 itself defines no rotation-dependent frame dynamics. A future EB6
+contract must explicitly define conversion of inertial flow velocity to
+velocity *relative to a rotating reference frame* consistently with the
+projectile's B2 translational velocity; the presence of common vector axes
+alone is not sufficient. EB5.1 must not quietly incorporate Coriolis,
+centrifugal, or other EB6-only terms.
+
+### 78.9 Model-domain, numerical, and metadata policy
+
+Provider callbacks MUST report outside-model conditions through existing
+BBTC statuses. A generic composition MUST NOT silently extrapolate,
+replace invalid outputs with standard-day defaults, clamp model coordinates,
+or convert provider failures into successful samples. Concrete model-specific
+fallbacks require their own explicit contracts.
+
+All finite input arithmetic producing nonfinite derived outputs in BBTC-owned
+new code MUST return `BBTC_STATUS_NUMERICAL_FAILURE`. Generic EB5.1 dispatch
+and composition perform no physical derived-scalar arithmetic beyond copying;
+therefore ordinary finite sample transfer does not itself claim a
+`NUMERICAL_FAILURE` path. Valid signed-zero inputs
+may be canonicalized only where the specific new contract documents it;
+the composition must not silently perturb physical values to epsilon.
+
+EB5.1 adds NO public applicability, provenance, validity-range, or warning
+metadata channel to B4/B5/B10. These questions are deferred to an explicit
+later milestone rather than being implemented as an invisible global or
+unreviewed ABI extension. A hosted application MAY retain provenance in
+its own deterministic snapshot or diagnostics without leaking it into B4.
+
+### 78.10 Standalone ownership and Cubes of Honor integration requirement
+
+The public BBTC distribution MUST eventually support valid atmosphere sampling
+without relying on CoH, game resources, external weather services, or a user-
+supplied B5 callback. This requires a BBTC-owned reference atmospheric model
+and a self-contained default wind/air-velocity choice with independently tested
+physical input and output contracts. The future CLI MUST use the same BBTC
+atmosphere-model implementation as ordinary library consumers rather than a
+separate CLI-only approximation.
+
+Cubes of Honor MUST be able to use BBTC as the sole projectile-ballistics engine
+and the default source of derived physical air state. CoH retains ownership of
+per-map authored weather inputs, the environment snapshot, rendering/optics,
+terrain/collision, gameplay and networking, and may optionally implement
+explicit alternative providers. A transitional CoH atmosphere implementation
+may coexist during migration, but a permanent second authoritative default
+thermodynamic law (pressure, temperature, density, acoustic speed) is NOT the
+intended design. Removing legacy calculations requires independent parity and
+scientific-correctness tests; do not force an unvalidated swap.
+
+The host adapter must:
+
+- query the projectile's actual sample position/time rather than a renderer,
+  viewport, or camera cache;
+- convert world position, altitude, velocity frames, reference origins, and SI
+  units explicitly and verifiably;
+- resolve authored weather/model configuration into an immutable or equivalent
+  consistent simulation snapshot, including intermediate derivative requests;
+- keep the atmosphere and wind samples consistent with that snapshot;
+- distinguish model-domain failure from legitimate zero-density atmosphere;
+- represent local air velocity in the same active frame as the projectile
+  translational velocity consumed by EB2.1;
+- document precision conversion when a `float` host supplies inputs to a
+  native `double` or `long double` BBTC model;
+- make one authoritative physical-air-state sampling path available to both
+  projectile physics and any host system needing matching air properties;
+- leave damage, rendering, terrain collision, player/network prediction,
+  and authoritative simulation ownership to the host; and
+- keep all proprietary host source, implementation headers, and private
+  integration audit findings OUTSIDE the public BBTC repository.
+
+CoH adapter code, legacy physics retirement, submodule installation, and their
+specific implementation details are separate CoH-side milestones. The public
+EB5.1 contract freezes reusable interfaces rather than proprietary game code.
+
+### 78.11 Public API and ABI discipline
+
+New public records use plain C23 data and borrowed interfaces. Public names,
+field ordering, function signatures, error precedence, exact-zero semantics,
+and callback counts must be frozen by the accepted contract and tested.
+Do not freeze platform-dependent byte sizes, padding, floating-point format,
+or a universal `long double` representation. C++ inclusion must work through
+the existing `<bbtc/bbtc.h>` umbrella header after implementation.
+
+### 78.12 Explicitly deferred topics
+
+The following are not EB5.1 **architecture implementation** deliverables:
+ICAO/ISO/U.S. standard-atmosphere numerics; specific humidity formulas;
+height-to-pressure inversion; log/power-law or turbulence wind profiles;
+gust stochasticity; meteo data ingestion; extrapolation policy for any specific
+physical model; planetary/Earth coordinates; rotating-frame kinematics;
+projectile-specific Mach/Reynolds corrections; renderer atmosphere; collision
+handling; CoH weapon/damage simulation; CoH submodule installation.
+
+This deferral does NOT make a BBTC-owned atmosphere optional or allow the CLI to
+silently depend on CoH: a standalone atmosphere and self-contained wind baseline
+are mandatory subsequent EB5 deliverables, with separate reviewed model
+contracts and independent numerical validation. A humidity-aware path is a
+required CoH cutover dependency.
+
+## 79. EB5.1 acceptance criteria — CONTRACT CANDIDATE V3
+
+The EB5.1 architecture may be accepted only when adversarial review verifies:
+
+- Every B4/B5/B7/EB2.1/EB3.5/EB4.5 compatibility claim is grounded by
+  inspection of exact sealed source and tests.
+- The four proposed headers, three native scalar families, all proposed
+  record members, exact signatures in Section 78.5.1, and their diagnostic
+  precedence have been agreed and frozen, without accidental C++ or ABI
+  incompatibilities.
+- Null pointers, NaN, infinity, negative time, invalid positive-density sound
+  speed, atmosphere failure, wind failure, and provider-generated numerical failures
+  have exact expected output states and callback counts.
+- Ordered callbacks, including zero-density wind evaluation, are explicitly
+  covered by tests; failed composition is always transactional.
+- Composition tests verify descriptor errors precede numerical request errors,
+  and request NaN precedes infinity and negative time, matching B5's error
+  precedence structure. Binding tests verify exact pointer identity, borrowed
+  lifetime, zero output on failure, and no sampling at bind time.
+- A direct B5 provider remains supported, with no EB5.1 dependency added to
+  sealed EB3.5/EB4.5 producers.
+- Exact zero-density and positive-density behavior downstream remain covered;
+  no structural-zero shortcut is introduced at the composition layer.
+- Native `float`, `double`, and `long double` paths do not delegate
+  computational work through another family.
+- Out-of-order sampling, nested callback contexts, deterministic repeat,
+  borrowed lifetime, and concurrent caller snapshot rules are documented.
+- Arbitrary reference axes, unit conversions, altitude-model mapping, and
+  future EB6 rotating-frame semantics are unambiguous at the provider boundary.
+- An independent C/C++ consumer can bind a composition to B5 through the
+  public umbrella header.
+- A subsequent BBTC-owned standalone atmosphere model is an explicit EB5.2
+  dependency; the future CLI must reuse it rather than reimplementing an
+  atmosphere law, and CoH cutover must wait for a validated humidity-aware path.
+- Host-provided providers remain supported without making them mandatory for
+  standalone BBTC use after EB5.2.
+- The CoH proprietary adapter remains CoH-owned, and the public BBTC design
+  contract does not disclose private CoH implementation or review findings.
+- Normal GCC, strict GCC, strict Clang, ASan, and UBSan gates are required
+  for a later EB5.1 implementation candidate.
+- The reviewed and accepted cumulative contract has been committed, tagged,
+  pushed, and remotely verified **before** implementing EB5.1 production code.
+
+**Candidate V3 outstanding model-design questions (deferred):**
+
+1. What exact atmospheric scientific reference, layer structure, reference
+   altitude/pressure convention, humidity definition and numerical domain
+   should the mandatory EB5.2/EB5.3 model use? Separate model-review task.
+2. Should EB5.2 implement dry-air and moist-air behavior together, or introduce
+   a verified dry reference model followed by a humidity-aware model before
+   the CoH thermodynamic cutover? This does not affect EB5.1 APIs.
+3. Which explicit altitude-to-position mapping helper is appropriate for a
+   standalone B5 model adapter? Defer to the concrete-model contract; generic
+   EB5.1 must not hard-code a planetary datum or world up-axis.
+
+**No acceptance, staging, implementation, or tag is implied by this text.**
