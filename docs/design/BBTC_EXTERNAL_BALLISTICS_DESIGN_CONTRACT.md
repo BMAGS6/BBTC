@@ -1,14 +1,14 @@
 # BBTC External Ballistics Design Contract
 
-**Contract version:** 0.16.0
+**Contract version:** 0.17.0
 
-**Project phase:** EB4.4
+**Project phase:** EB4.5
 
-**Applies to:** `rewrite/eb4_4_rate_aware_coefficient_composition_v1`
+**Applies to:** `rewrite/eb4_5_rate_aware_inertial_aerodynamic_v1`
 
 **Status:** Accepted
 
-**Date:** 2026-12-12
+**Date:** 2026-12-14
 
 ## 1. Purpose
 
@@ -16149,3 +16149,725 @@ EB4.4 is contract-ready for production implementation only when:
   UndefinedBehaviorSanitizer gates remain required; and
 - no EB4.4 production implementation begins until this exact cumulative
   contract has been accepted, committed, hashed, and tagged.
+
+## 74. EB4.5 rate-aware inertial aerodynamic integration contract
+
+### 74.1 Purpose and scope
+
+EB4.5 introduces a complete inertial six-degree-of-freedom aerodynamic
+derivative composition path that consumes the sealed EB4.2 body-rate-aware
+aerodynamic-coefficient provider boundary.
+
+EB4.5 integrates the already sealed external-ballistics layers in this order:
+
+    B2 rigid-body state
+      -> B7 reference-frame provider
+      -> B5 environment provider
+      -> EB2.1 projectile-relative air
+      -> EB3.1 body-relative air
+      -> EB3.2 aerodynamic angles
+      -> EB4.1 dimensionless body rates
+      -> EB4.2 body-rate-aware aerodynamic-coefficient provider
+      -> EB3.4 dimensional aerodynamic force/moment
+      -> B8 constant + aerodynamic load composition
+      -> EB1.1 inertial rigid-body derivative
+
+The rate-aware coefficient provider MAY itself be the sealed EB4.4 composition
+provider. The intended first complete configuration therefore supports the
+sealed EB3 static/base aerodynamic model, exposed through the sealed EB4.2
+legacy adapter, composed with the sealed EB4.3 rotational-damping provider.
+
+EB4.5 introduces no new aerodynamic coefficient law and no non-inertial
+reference-frame dynamics.
+
+
+### 74.2 Sealed implementation lineage
+
+EB4.5 begins from the remotely sealed EB4.4 implementation:
+
+    e37efcc3d2084af140427ab50165384949e8c6d7
+    eb4.4-implemented-20261212
+
+The accepted EB4.4 contract remains:
+
+    081349845400ceb31e2922dc380371c94bd19d35
+    eb4.4-accepted-20261212
+
+EB4.5 SHALL NOT change the public or physical semantics of:
+
+- the sealed EB3.5 rate-independent inertial aerodynamic facility;
+- EB4.1 dimensionless body-rate coordinates;
+- EB4.2 body-rate-aware provider dispatch;
+- EB4.3 baseline rotational damping; or
+- EB4.4 coefficient composition.
+
+
+### 74.3 Parallel API; EB3.5 remains intact
+
+EB4.5 SHALL define a new rate-aware inertial aerodynamic facility.
+
+The existing public EB3.5 types and functions in
+`inertial_aerodynamic_provider.h` SHALL remain available with their sealed
+rate-independent semantics.
+
+EB4.5 SHALL NOT change the EB3.5 configuration field from the legacy
+rate-independent coefficient-provider type to the EB4.2 type.
+
+The new facility SHALL use a separate public header and implementation:
+
+    include/bbtc/external_ballistics/
+        rate_aware_inertial_aerodynamic_provider.h
+
+    src/external/
+        rate_aware_inertial_aerodynamic_provider.c
+
+The new API SHALL coexist with EB3.5 rather than silently redefining it.
+
+
+### 74.4 Public configuration records
+
+EB4.5 SHALL define:
+
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_float_t
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_double_t
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_long_double_t
+
+Each record contains, in this exact declaration order:
+
+    projectile
+    constant_force_moment
+    reference_frame_provider
+    environment_provider
+    body_rate_aerodynamic_coefficient_provider
+
+with matching native-family types:
+
+    bbtc_eb_projectile_properties_*_t
+    bbtc_eb_force_moment_*_t
+    bbtc_eb_reference_frame_provider_*_t
+    bbtc_eb_environment_provider_*_t
+    bbtc_eb_body_rate_aerodynamic_coefficient_provider_*_t
+
+The native-float record shape is exactly:
+
+    typedef struct
+        bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_float_t
+    {
+        bbtc_eb_projectile_properties_float_t projectile;
+        bbtc_eb_force_moment_float_t constant_force_moment;
+        bbtc_eb_reference_frame_provider_float_t reference_frame_provider;
+        bbtc_eb_environment_provider_float_t environment_provider;
+        bbtc_eb_body_rate_aerodynamic_coefficient_provider_float_t
+            body_rate_aerodynamic_coefficient_provider;
+    }
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_float_t;
+
+The native-double and native-long-double records have the identical member
+names and declaration order with every member replaced only by its matching
+native-family type.
+
+All value records and provider descriptors are stored by value.
+
+Opaque provider contexts remain borrowed caller-owned storage according to the
+contracts of the providers that created them.
+
+
+### 74.5 Public result records
+
+EB4.5 SHALL define:
+
+    bbtc_eb_rate_aware_inertial_aerodynamic_result_float_t
+    bbtc_eb_rate_aware_inertial_aerodynamic_result_double_t
+    bbtc_eb_rate_aware_inertial_aerodynamic_result_long_double_t
+
+Each result contains, in this exact declaration order:
+
+    derivative
+    applicability_flags
+
+where `derivative` is the matching B9
+`bbtc_eb_rigid_body_state_derivative_*_t` and `applicability_flags` is
+`bbtc_applicability_flags_t`.
+
+The native-float record shape is exactly:
+
+    typedef struct bbtc_eb_rate_aware_inertial_aerodynamic_result_float_t
+    {
+        bbtc_eb_rigid_body_state_derivative_float_t derivative;
+        bbtc_applicability_flags_t applicability_flags;
+    }
+    bbtc_eb_rate_aware_inertial_aerodynamic_result_float_t;
+
+The native-double and native-long-double records have the identical member
+names and declaration order with the derivative replaced only by its matching
+native-family B9 type.
+
+The applicability mask describes limitations reported by the rate-aware
+aerodynamic path for this evaluation. It is not a warning mask and is not
+encoded into the B9 derivative.
+
+
+### 74.6 Configuration validation
+
+EB4.5 SHALL define exactly:
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_validate_float(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_float_t*
+            config
+    );
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_validate_double(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_double_t*
+            config
+    );
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_validate_long_double(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_long_double_t*
+            config
+    );
+
+Validation invokes no provider callback.
+
+Deterministic validation order is:
+
+1. null `config` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. validate `projectile` using the matching sealed B3 validator;
+3. validate `constant_force_moment` using the matching sealed B8 validator;
+4. null `reference_frame_provider.sample`
+   -> `BBTC_STATUS_INVALID_ARGUMENT`;
+5. null `environment_provider.sample`
+   -> `BBTC_STATUS_INVALID_ARGUMENT`;
+6. null `body_rate_aerodynamic_coefficient_provider.evaluate`
+   -> `BBTC_STATUS_INVALID_ARGUMENT`;
+7. otherwise -> `BBTC_STATUS_SUCCESS`.
+
+Nested provider contexts MAY be null at this structural layer.
+
+
+### 74.7 Public direct evaluators
+
+EB4.5 SHALL define exactly:
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_evaluate_float(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_float_t*
+            config,
+        const bbtc_eb_rigid_body_state_float_t* state,
+        bbtc_eb_rate_aware_inertial_aerodynamic_result_float_t* out_result
+    );
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_evaluate_double(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_double_t*
+            config,
+        const bbtc_eb_rigid_body_state_double_t* state,
+        bbtc_eb_rate_aware_inertial_aerodynamic_result_double_t* out_result
+    );
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_evaluate_long_double(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_long_double_t*
+            config,
+        const bbtc_eb_rigid_body_state_long_double_t* state,
+        bbtc_eb_rate_aware_inertial_aerodynamic_result_long_double_t* out_result
+    );
+
+These function names, parameter types, order, and pointer qualifications are
+frozen by EB4.5.
+
+
+### 74.8 Direct-evaluator transaction boundary and top-level precedence
+
+For each native scalar family:
+
+1. null `out_result` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+2. establish an exact all-zero public result before every later validation;
+3. null `config` or `state` -> `BBTC_STATUS_INVALID_ARGUMENT`;
+4. validate the complete B2 state;
+5. validate the EB4.5 configuration according to Section 74.6;
+6. sample B7 exactly once;
+7. reject unsupported non-inertial B7 motion before B5 is sampled;
+8. sample B5 exactly once;
+9. evaluate EB2.1 relative air;
+10. select the structural-zero or positive-flow path described below;
+11. compose constant and aerodynamic B8 loads;
+12. evaluate the sealed EB1.1 inertial derivative; and
+13. commit the derivative and applicability mask exactly once.
+
+Every failure with nonnull output leaves the complete public result at exact
+zero.
+
+No downstream stage is entered after a required upstream stage fails.
+
+
+### 74.9 Reference-frame restriction
+
+EB4.5 retains the sealed EB3.5 inertial-reference-frame restriction.
+
+The sampled B7 frame is accepted only when all components of:
+
+    reference_frame_origin_acceleration_reference_m_per_s2
+    reference_frame_angular_velocity_reference_rad_per_s
+    reference_frame_angular_acceleration_reference_rad_per_s2
+
+compare equal to native zero.
+
+Positive and negative zero are equivalent for this predicate.
+
+Physical gravitational acceleration is not part of this rejection test.
+
+A nonzero unsupported frame-motion component causes:
+
+    BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION
+
+before the B5 environment provider is invoked.
+
+Coriolis, centrifugal, Euler, translating-origin, and other non-inertial
+dynamics remain deferred to EB6.
+
+
+### 74.10 Structural zero: zero-density aerodynamic vacuum
+
+After successful EB2.1 evaluation, exact zero air density is an aerodynamic
+vacuum fast path.
+
+When:
+
+    environment.air_density_kg_per_m3 == 0
+
+EB4.5 SHALL:
+
+- treat aerodynamic force and moment as exact zero;
+- skip EB3.1 body-relative air;
+- skip EB3.2 aerodynamic angles;
+- skip EB4.1 dimensionless body rates;
+- skip the EB4.2 coefficient provider;
+- skip EB3.4 aerodynamic dimensionalization; and
+- report `BBTC_APPLICABILITY_NONE_REPORTED` from the aerodynamic path.
+
+This remains true even when translational velocity or body angular velocity is
+nonzero. With zero medium density, no aerodynamic load is represented.
+
+
+### 74.11 Structural zero and unsupported rotation at positive-density exact-zero relative speed
+
+When air density is positive but EB2.1 reports exact zero translational
+projectile-relative-air speed:
+
+    rho > 0
+    V == 0
+
+the EB4.1 coordinates
+
+    p_hat = p*d/(2V)
+    q_hat = q*d/(2V)
+    r_hat = r*d/(2V)
+
+are mathematically undefined and SHALL NOT be evaluated.
+
+EB4.5 first inspects the already B2-validated body-angular-velocity components.
+
+If all three components compare equal to native zero, EB4.5 SHALL:
+
+- treat aerodynamic force and moment as exact zero;
+- skip EB3.1 body-relative air;
+- skip EB3.2 aerodynamic angles;
+- skip EB4.1 dimensionless body rates;
+- skip the EB4.2 coefficient provider;
+- skip EB3.4 aerodynamic dimensionalization;
+- continue with constant B8 load and physical gravity through EB1.1; and
+- report `BBTC_APPLICABILITY_NONE_REPORTED` from the aerodynamic path.
+
+This zero-translation/zero-rotation case is therefore a successful structural
+zero of the current aerodynamic architecture.
+
+If any body-angular-velocity component compares unequal to native zero, EB4.5
+SHALL:
+
+- skip EB3.1, EB3.2, EB4.1, the EB4.2 coefficient provider, EB3.4, B8 load
+  composition, and EB1.1 derivative evaluation;
+- leave the complete public result at its exact failure-state zero; and
+- return:
+
+      BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION
+
+This status reports that the current translational-speed-normalized
+rate-coordinate architecture cannot represent pure-rotation aerodynamics in a
+positive-density medium at exact zero translational relative-air speed.
+
+This rule is not a universal physical claim that a rotating body in still air
+experiences no aerodynamic torque.
+
+A nonfatal applicability flag is intentionally insufficient for this case.
+The public B10 state-derivative provider interface carries no applicability
+channel, so a success-plus-applicability result could become a silent successful
+zero-aerodynamic derivative when evaluated through B10. Using the unsupported
+status preserves the model limitation consistently through both direct and B10
+evaluation paths.
+
+Negative-zero angular-velocity components compare as zero and do not trigger
+the unsupported condition.
+
+
+### 74.12 Dynamic-pressure underflow is not a structural-zero selector
+
+For positive density and positive translational relative-air speed, represented:
+
+    dynamic_pressure_pa == 0
+
+does not select either structural-zero fast path.
+
+Native dynamic pressure may underflow to zero while density and speed remain
+strictly positive.
+
+Such a request SHALL continue through:
+
+    EB3.1
+    EB3.2
+    EB4.1
+    EB4.2
+    EB3.4
+
+so coefficient-provider diagnostics and applicability metadata remain
+observable.
+
+EB3.4 retains ownership of its own exact-zero dynamic-pressure behavior after
+all required upstream evaluations have succeeded.
+
+
+### 74.13 Positive-flow aerodynamic sequencing
+
+For:
+
+    rho > 0
+    V > 0
+
+EB4.5 SHALL execute the aerodynamic path in this exact order:
+
+1. EB3.1 body-relative-air transformation;
+2. EB3.2 aerodynamic-angle evaluation;
+3. EB4.1 dimensionless body-rate evaluation;
+4. EB4.2 body-rate-aware coefficient-provider dispatch;
+5. EB3.4 dimensional aerodynamic force/moment.
+
+The ordering is part of the public contract.
+
+In particular, EB3.2 aerodynamic-angle failure precedes an EB4.1 generated
+body-rate failure for the same request because angle evaluation occurs first.
+
+The EB4.1 call consumes:
+
+    state.angular_velocity_body_rad_per_s
+    config.projectile.reference_diameter_m
+    relative_air.projectile_relative_to_air_speed_m_per_s
+
+The EB4.2 dispatch consumes:
+
+    relative_air.mach_number
+    aerodynamic_angles
+    dimensionless_body_rates
+
+EB4.5 SHALL NOT recompute the EB4.1 coordinates or implement a second
+rate-normalization law.
+
+
+### 74.14 Coefficient-provider applicability propagation
+
+On the positive-flow path, successful EB4.2 coefficient-provider applicability
+flags are propagated unchanged into the final EB4.5 result.
+
+EB4.5 SHALL NOT automatically add:
+
+    BBTC_APPLICABILITY_MODEL_COMBINATION_UNVALIDATED
+
+and SHALL NOT remove a bit reported by the coefficient provider.
+
+EB4.5 introduces no new success-path applicability bit in this milestone.
+
+The zero-density structural-zero path and the positive-density
+zero-speed/zero-rotation structural-zero path both report:
+
+    BBTC_APPLICABILITY_NONE_REPORTED
+
+The positive-density zero-speed/nonzero-rotation case is a hard
+`BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION` failure under Section 74.11 rather
+than a successful result carrying an applicability limitation.
+
+On every failure, applicability remains exact zero with the rest of the
+transactional output.
+
+
+### 74.15 Aerodynamic dimensionalization and load composition
+
+On the positive-flow path, EB4.5 SHALL pass the successful coefficient record
+to the sealed matching EB3.4 evaluator with:
+
+    relative_air.dynamic_pressure_pa
+    config.projectile.reference_area_m2
+    config.projectile.reference_diameter_m
+    state.orientation_world_from_body
+
+EB4.5 SHALL introduce no second force-axis rotation, moment-reference
+translation, reference-area derivation, or dimensionalization law.
+
+The resulting aerodynamic B8 force/moment is then added component-by-component
+to `config.constant_force_moment`.
+
+Both operands are already finite. Any nonfinite component generated by this
+addition SHALL return `BBTC_STATUS_NUMERICAL_FAILURE`.
+
+No aerodynamic load is committed separately from the final state derivative.
+
+
+### 74.16 Inertial derivative evaluation
+
+After successful load composition, EB4.5 SHALL invoke the sealed matching
+EB1.1 inertial derivative evaluator with:
+
+    state
+    config.projectile
+    sampled reference frame
+    composed B8 force/moment
+
+EB4.5 SHALL not duplicate rigid-body translational, quaternion, Euler-equation,
+gravity, or gyroscopic dynamics.
+
+Ordinary rigid-body gyroscopic coupling remains owned by EB1.1 and is distinct
+from the EB4.3 aerodynamic damping contribution.
+
+
+### 74.17 Provider sampling and callback observability
+
+Provider callback order is externally observable and frozen.
+
+For a request reaching the sampling stages:
+
+1. B7 reference-frame provider is sampled first and at most once;
+2. unsupported frame motion prevents B5 sampling;
+3. B5 environment provider is sampled second and at most once;
+4. structural-zero decisions may prevent all aerodynamic-model callbacks;
+5. on the positive-flow path, the configured EB4.2 coefficient provider is
+   dispatched at most once.
+
+EB4.5 retries no callback.
+
+External side effects from a callback that already ran cannot be rolled back by
+a later failure. Transactionality applies to BBTC public output state, not to
+arbitrary caller-owned side effects.
+
+
+### 74.18 Direct-evaluator ownership and overlap
+
+The direct evaluator borrows its configuration and state only for the duration
+of the call.
+
+It retains no request pointer and mutates no caller-owned input.
+
+The configuration owns provider descriptors by value but does not own objects
+reached through their opaque contexts.
+
+Storage overlap among:
+
+    config
+    state
+    out_result
+
+is unsupported.
+
+
+### 74.19 B10 provider binding
+
+EB4.5 SHALL define exactly:
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_bind_float(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_float_t*
+            config,
+        bbtc_eb_state_derivative_provider_float_t* out_provider
+    );
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_bind_double(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_double_t*
+            config,
+        bbtc_eb_state_derivative_provider_double_t* out_provider
+    );
+
+    bbtc_status_e
+    bbtc_eb_rate_aware_inertial_aerodynamic_provider_bind_long_double(
+        const
+            bbtc_eb_rate_aware_inertial_aerodynamic_provider_config_long_double_t*
+            config,
+        bbtc_eb_state_derivative_provider_long_double_t* out_provider
+    );
+
+Binding:
+
+- requires nonnull output storage;
+- clears available output storage to an all-null B10 descriptor before later
+  validation;
+- requires a nonnull configuration;
+- validates the configuration without invoking any nested provider;
+- performs no allocation;
+- returns a B10 descriptor whose `context` is exactly the supplied EB4.5
+  configuration address; and
+- requires that exact configuration and every borrowed nested context to remain
+  alive and semantically valid while the bound provider may be evaluated.
+
+Storage overlap between `config` and `out_provider` is unsupported.
+
+
+### 74.20 Bound B10 callback semantics
+
+The private B10 callback SHALL delegate to the matching public EB4.5 direct
+evaluator.
+
+It SHALL NOT implement a second aerodynamic orchestration law.
+
+On direct-evaluator failure it propagates the exact status and leaves the B10
+dispatcher responsible for its own fail-closed boundary.
+
+On success it copies only the B9 derivative into the B10 output.
+
+B10 has no applicability channel. Therefore successful EB4.5 applicability
+metadata reported by a nested coefficient provider is intentionally not
+observable through the B10 descriptor.
+
+A condition that EB4.5 itself classifies as unsupported SHALL remain a status
+failure rather than being downgraded to success plus applicability merely to
+fit the direct-result record. Section 74.11 therefore remains observable
+through B10 as `BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION`.
+
+No hidden mutable "last applicability" storage SHALL be introduced.
+
+
+### 74.21 Direct/B10 equivalence
+
+For a successfully bound EB4.5 configuration that remains alive and
+semantically valid, and for a state request that reaches the bound callback:
+
+    direct.derivative == B10-dispatched derivative
+
+component-by-component.
+
+Applicability equivalence is not defined because B10 has no applicability
+channel.
+
+No equivalence requirement applies to a configuration that could not bind
+successfully or to a request rejected by the outer B10 dispatcher before the
+EB4.5 callback is reached.
+
+
+### 74.22 Determinism, allocation, and I/O
+
+EB4.5 itself SHALL be:
+
+- reentrant;
+- deterministic in its own stage order;
+- free of mutable global state;
+- allocation-free;
+- production-I/O-free;
+- free of process termination;
+- free of retained request pointers; and
+- native-family throughout float, double, and long-double evaluation.
+
+Caller-supplied providers may have externally visible state or side effects as
+already permitted by their sealed provider contracts.
+
+
+### 74.23 Deferred work
+
+EB4.5 explicitly defers:
+
+- non-inertial reference-frame dynamics;
+- pure-rotation aerodynamic models that remain physically defined at exact
+  zero translational relative-air speed;
+- alternative rotational-rate normalizations that do not divide by
+  translational relative-air speed;
+- Magnus force or moment;
+- additional spin-coupled force/moment laws;
+- alpha-dot or beta-dot effects;
+- unsteady aerodynamic history;
+- coefficient tables and interpolation beyond already sealed facilities;
+- automatic model-selection logic;
+- automatic experimental-validation claims for model combinations; and
+- changes to the B10 interface to carry applicability metadata.
+
+
+## 75. Acceptance criteria for EB4.5
+
+EB4.5 is contract-ready for implementation only when:
+
+- contract version 0.17.0 has completed repository-grounded adversarial review
+  and changed from `Draft` to `Accepted`;
+- the parent is the remotely sealed EB4.4 implementation
+  `e37efcc3d2084af140427ab50165384949e8c6d7`;
+- `eb4.4-implemented-20261212` remains immutable;
+- the sealed EB3.5 rate-independent API remains unchanged;
+- EB4.5 is frozen as a parallel rate-aware inertial facility rather than an
+  ABI-changing replacement for EB3.5;
+- exact public configuration and result record names, field types, and field
+  declaration order are frozen;
+- exact validator, evaluator, and B10 bind prototypes are frozen;
+- configuration validation order and provider-callback absence are frozen;
+- B2 state validation precedes configuration validation;
+- B7-before-B5 order and non-inertial rejection are frozen;
+- zero-density vacuum behavior is frozen;
+- positive-density exact-zero-speed behavior is frozen;
+- exact-zero speed never invokes EB4.1;
+- positive-density zero-speed zero-rotation is a successful structural-zero
+  path with no applicability limitation;
+- positive-density zero-speed nonzero body rotation returns
+  `BBTC_STATUS_UNSUPPORTED_MODEL_OR_OPTION`;
+- the zero-speed rotational rule remains observable through B10 because it is a
+  status failure rather than success-only applicability metadata;
+- the zero-speed rule is documented as a limitation of the current q-scaled
+  architecture rather than a universal physical claim;
+- represented zero dynamic pressure with positive density and positive speed
+  does not select a structural fast path;
+- positive-flow order is frozen as EB3.1 -> EB3.2 -> EB4.1 -> EB4.2 -> EB3.4;
+- EB4.1 consumes the state body angular velocity, projectile reference
+  diameter, and already-derived relative-air speed;
+- EB4.2 consumes the already-derived Mach, angles, and body-rate coordinates;
+- successful coefficient-provider applicability is propagated unchanged;
+- EB4.5 introduces no new success-path applicability bit;
+- EB4.5 fabricates no model-combination-validation claim;
+- load dimensionalization delegates solely to EB3.4;
+- constant+aerodynamic B8 addition detects generated nonfinite components;
+- rigid-body dynamics delegate solely to EB1.1;
+- provider callback counts and short-circuit sequencing are frozen;
+- direct evaluation is completely fail-closed;
+- ownership, borrowed-context, and unsupported-overlap rules are explicit;
+- B10 binding invokes no provider during bind;
+- the B10 callback delegates to the direct evaluator;
+- B10 intentionally discards applicability without hidden mutable state;
+- direct/B10 derivative equivalence is frozen for requests reaching the
+  callback;
+- no mandatory allocation, production I/O, process termination, mutable global
+  state, or cross-family arithmetic is introduced;
+- tests cover all three native scalar families;
+- tests cover zero density, successful zero speed/zero rotation,
+  unsupported zero speed/nonzero rotation through both direct and B10 paths,
+  dynamic-pressure underflow, positive-flow rate derivation, provider call
+  order, short-circuit failures, coefficient applicability propagation,
+  generated body-rate failure, generated B8 composition overflow, and B10
+  binding/equivalence;
+- an integration test uses the sealed EB3 basic provider through the EB4.2
+  legacy adapter, the sealed EB4.3 damping provider, the sealed EB4.4 composer,
+  and the new EB4.5 inertial path together;
+- public C and C++ consumers remain green;
+- normal GCC, strict GCC, strict Clang, AddressSanitizer, and
+  UndefinedBehaviorSanitizer gates remain required; and
+- no EB4.5 production implementation begins until the accepted cumulative
+  contract is committed, hashed, tagged, pushed, and remotely verified.
