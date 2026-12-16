@@ -43,6 +43,10 @@ add_library(
     include/bbtc/external_ballistics/dimensionless_body_rates.h
     include/bbtc/external_ballistics/environment.h
     include/bbtc/external_ballistics/environment_provider.h
+    include/bbtc/external_ballistics/atmosphere_sample.h
+    include/bbtc/external_ballistics/atmosphere_provider.h
+    include/bbtc/external_ballistics/wind_provider.h
+    include/bbtc/external_ballistics/environment_composition.h
     include/bbtc/external_ballistics/force_moment.h
     include/bbtc/external_ballistics/inertial_aerodynamic_provider.h
     include/bbtc/external_ballistics/rate_aware_inertial_aerodynamic_provider.h
@@ -92,6 +96,11 @@ add_library(
     src/external/dimensionless_body_rates.c
     src/external/environment.c
     src/external/environment_provider.c
+    src/external/atmosphere_sample.c
+    src/external/atmosphere_provider.c
+    src/external/wind_provider.c
+    src/external/environment_composition.c
+    src/external/environment_request_validation_internal.h
     src/external/force_moment.c
     src/external/inertial_aerodynamic_provider.c
     src/external/rate_aware_inertial_aerodynamic_provider.c

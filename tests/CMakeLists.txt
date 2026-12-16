@@ -551,6 +551,34 @@ add_test(
     COMMAND bbtc_test_eb_environment_provider
 )
 
+# Dedicated EB5.1 provider/composition regression: all three native families.
+add_executable(
+    bbtc_test_eb_environment_composition
+    test_eb_environment_composition.c
+    test_eb_environment_composition_float.c
+    test_eb_environment_composition_double.c
+    test_eb_environment_composition_long_double.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_environment_composition
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_environment_composition
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_environment_composition
+    COMMAND bbtc_test_eb_environment_composition
+)
+
 add_executable(
     bbtc_test_eb_reference_frame
     test_eb_reference_frame.c
@@ -1328,5 +1356,33 @@ if(CMAKE_CXX_COMPILER_LOADED)
     add_test(
         NAME bbtc.cpp_header
         COMMAND bbtc_test_cpp_header
+    )
+    # EB5.1 independent C++11 consumer: bound B5 provider calls real C code.
+    add_executable(
+        bbtc_test_eb_environment_composition_cpp
+        test_eb_environment_composition_cpp.cpp
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_environment_composition_cpp
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    target_compile_features(
+        bbtc_test_eb_environment_composition_cpp
+        PRIVATE
+            cxx_std_11
+    )
+
+    set_target_properties(
+        bbtc_test_eb_environment_composition_cpp
+        PROPERTIES
+            CXX_EXTENSIONS OFF
+    )
+
+    add_test(
+        NAME bbtc.eb_environment_composition_cpp
+        COMMAND bbtc_test_eb_environment_composition_cpp
     )
 endif()
