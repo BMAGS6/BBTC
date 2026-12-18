@@ -1,0 +1,7 @@
+source,geometric_altitude_m,temperature_k_unadjusted,p_pa,rho_kg_m3,formal_sound_speed_m_s,source_url,notes
+PDAS Table 1,0,288.150,1.0132E+05,1.2250E+00,340.29,https://www.pdas.com/bigtables.html,Pressure rounded to 5 significant digits; published secondary table
+PDAS Table 1,10000,223.252,2.6500E+04,4.1351E-01,299.53,https://www.pdas.com/bigtables.html,Published temperature is molecular scale below 80 km
+PDAS Table 1,20000,216.650,5.5293E+03,8.8910E-02,295.07,https://www.pdas.com/bigtables.html,Published pressure density acoustics rounded
+PDAS Table 1,50000,270.650,7.9779E+01,1.0269E-03,329.80,https://www.pdas.com/bigtables.html,Published pressure density acoustics rounded
+PDAS Table 1,80000,198.639,1.0525E+00,1.8458E-05,282.54,https://www.pdas.com/bigtables.html,Uncorrected and corrected kinetic temperature coincide at 80 km
+PDAS Table 1,85000,188.893,4.4568E-01,8.2195E-06,275.52,https://www.pdas.com/bigtables.html,Temperature column reproduces molecular-scale Tm NOT corrected kinetic T

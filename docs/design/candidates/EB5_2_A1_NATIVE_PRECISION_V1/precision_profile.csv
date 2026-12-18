@@ -1,0 +1,4 @@
+family,radix,mantissa_digits,decimal_digits,min_exponent,max_exponent,storage_bytes
+float,2,24,9,-125,128,4
+double,2,53,17,-1021,1024,8
+long_double,2,64,21,-16381,16384,16
