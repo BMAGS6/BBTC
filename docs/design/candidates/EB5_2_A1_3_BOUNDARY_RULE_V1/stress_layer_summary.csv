@@ -1,0 +1,13 @@
+compiler,optimization,family,vectors,native_H_mismatches,first_mismatch_case,first_mismatch_hex,supported_vectors
+gcc,O0,float,3100,3,layer_h_20000,0x1.397c7ep+14,3094
+gcc,O0,double,3100,2,layer_h_51000,0x1.91a8f59182f5bp+15,3094
+gcc,O0,long_double,3100,1,layer_h_71000,0x8.c3cfc3f1184c903p+13,3094
+gcc,O2,float,3100,3,layer_h_20000,0x1.397c7ep+14,3094
+gcc,O2,double,3100,2,layer_h_51000,0x1.91a8f59182f5bp+15,3094
+gcc,O2,long_double,3100,1,layer_h_71000,0x8.c3cfc3f1184c903p+13,3094
+clang,O0,float,3100,3,layer_h_20000,0x1.397c7ep+14,3094
+clang,O0,double,3100,2,layer_h_51000,0x1.91a8f59182f5bp+15,3094
+clang,O0,long_double,3100,1,layer_h_71000,0x8.c3cfc3f1184c903p+13,3094
+clang,O2,float,3100,3,layer_h_20000,0x1.397c7ep+14,3094
+clang,O2,double,3100,2,layer_h_51000,0x1.91a8f59182f5bp+15,3094
+clang,O2,long_double,3100,1,layer_h_71000,0x8.c3cfc3f1184c903p+13,3094
