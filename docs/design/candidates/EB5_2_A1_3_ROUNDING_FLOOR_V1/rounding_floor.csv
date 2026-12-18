@@ -1,0 +1,13 @@
+family,output,supported_vectors,max_rounding_error_ulp,max_relative_rounding_error,worst_rounding_case_id,worst_rounding_side,smallest_positive_reference
+float,kinetic_temperature_k,134,4.8585322724952270E-1,3.5581122773014761E-8,layer2_exact_geopotential_base,above,1.8686720408278992E+2
+float,absolute_pressure_pa,134,4.9602928177132696E-1,5.7766691225659146E-8,geometric_1000m,at,3.7338046183105788E-1
+float,air_density_kg_per_m3,134,4.9660108160314571E-1,5.2417103736218692E-8,interpolated_82750m,below,6.9578237813324772E-6
+float,formal_speed_of_sound_m_per_s,134,4.8982778175893991E-1,5.3576968665132355E-8,layer4_exact_geopotential_base,below,2.7409625353495054E+2
+double,kinetic_temperature_k,135,4.8769384504279024E-1,9.8280598465214787E-17,geometric_80000m,above,1.8686720408278992E+2
+double,absolute_pressure_pa,135,4.9474336859459792E-1,1.0187603673465678E-16,interpolated_85750m,above,3.7338046183105788E-1
+double,air_density_kg_per_m3,135,4.9292760125166337E-1,1.0351453594358432E-16,sea_level,at,6.9578237813324772E-6
+double,formal_speed_of_sound_m_per_s,135,4.9352298609853000E-1,1.0065901388076653E-16,interpolated_82750m,below,2.7409625353495054E+2
+long_double,kinetic_temperature_k,135,4.9071179292039349E-1,3.6176989561407084E-20,geometric_5000m,at,1.8686720408278992E+2
+long_double,absolute_pressure_pa,135,4.9955518337306204E-1,4.9197535729060049E-20,geometric_51000m,below,3.7338046183105788E-1
+long_double,air_density_kg_per_m3,135,4.9680109930705647E-1,4.6215147888762032E-20,layer3_below_1micrometre,above,6.9578237813324772E-6
+long_double,formal_speed_of_sound_m_per_s,135,4.9882510503173250E-1,4.9532898320512215E-20,layer5_above_1micrometre,above,2.7409625353495054E+2
