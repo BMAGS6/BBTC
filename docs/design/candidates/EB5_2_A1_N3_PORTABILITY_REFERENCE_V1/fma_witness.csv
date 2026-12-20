@@ -1,0 +1,13 @@
+compiler,optimization,family,observed_hex
+gcc,O0,float,-0x1p-46
+gcc,O0,double,-0x1p-104
+gcc,O0,long_double,-0x8p-129
+gcc,O2,float,-0x1p-46
+gcc,O2,double,-0x1p-104
+gcc,O2,long_double,-0x8p-129
+clang,O0,float,-0x1p-46
+clang,O0,double,-0x1p-104
+clang,O0,long_double,-0x8p-129
+clang,O2,float,-0x1p-46
+clang,O2,double,-0x1p-104
+clang,O2,long_double,-0x8p-129

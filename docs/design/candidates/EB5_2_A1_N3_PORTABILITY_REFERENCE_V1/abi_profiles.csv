@@ -1,0 +1,13 @@
+compiler,optimization,family,radix,mantissa_bits,storage_bytes,min_exp,max_exp,rounding
+gcc,O0,float,2,24,4,-125,128,nearest
+gcc,O0,double,2,53,8,-1021,1024,nearest
+gcc,O0,long_double,2,64,16,-16381,16384,nearest
+gcc,O2,float,2,24,4,-125,128,nearest
+gcc,O2,double,2,53,8,-1021,1024,nearest
+gcc,O2,long_double,2,64,16,-16381,16384,nearest
+clang,O0,float,2,24,4,-125,128,nearest
+clang,O0,double,2,53,8,-1021,1024,nearest
+clang,O0,long_double,2,64,16,-16381,16384,nearest
+clang,O2,float,2,24,4,-125,128,nearest
+clang,O2,double,2,53,8,-1021,1024,nearest
+clang,O2,long_double,2,64,16,-16381,16384,nearest
