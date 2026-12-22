@@ -1475,3 +1475,31 @@ if(BBTC_ENABLE_USSA76_A1)
         )
     endif()
 endif()
+
+# A2-P1 is a private kinetic-temperature-only model. Keep its test disabled
+# in the default library build just as the model itself is disabled there.
+if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
+    add_executable(
+        bbtc_test_eb_ussa76_a2_temperature
+        test_eb_ussa76_a2_temperature.c
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_ussa76_a2_temperature
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    set_target_properties(
+        bbtc_test_eb_ussa76_a2_temperature
+        PROPERTIES
+            C_EXTENSIONS OFF
+            C_STANDARD 23
+            C_STANDARD_REQUIRED ON
+    )
+
+    add_test(
+        NAME bbtc.eb_ussa76_a2_temperature
+        COMMAND bbtc_test_eb_ussa76_a2_temperature
+    )
+endif()

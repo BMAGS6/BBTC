@@ -215,6 +215,56 @@ if(BBTC_ENABLE_USSA76_A1)
     unset(BBTC_A1_FP_FLAGS)
 endif()
 
+# Experimental A2-P1 evaluates upper-atmosphere KINETIC TEMPERATURE ONLY.
+# A2 species densities, public result types and EB5.1 bridging come later;
+# enabling this option must not alter the default EB5.1/A1 configuration.
+option(
+    BBTC_ENABLE_USSA76_A2_TEMPERATURE
+    "Build experimental USSA76 A2 upper temperature-only kernel"
+    OFF
+)
+
+if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
+    # Match A1's initial native floating-point qualification profile. This
+    # protects the experiment from accidental cross-platform ABI drift.
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"
+       OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+        message(FATAL_ERROR "Initial USSA76 A2 profile requires Linux x86-64")
+    endif()
+
+    set(BBTC_A2_FP_FLAGS -fno-fast-math -ffp-contract=off)
+    if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        list(APPEND BBTC_A2_FP_FLAGS
+             -frounding-math -ftrapping-math -fexcess-precision=standard)
+    elseif(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+        list(APPEND BBTC_A2_FP_FLAGS -ffp-model=strict)
+    else()
+        message(FATAL_ERROR "Initial USSA76 A2 profile requires GCC or Clang")
+    endif()
+
+    target_sources(bbtc PRIVATE
+        src/external/ussa76_a2_temperature_internal.h
+        src/external/ussa76_a2_temperature_family_impl.h
+        src/external/ussa76_a2_temperature_float.c
+        src/external/ussa76_a2_temperature_double.c
+        src/external/ussa76_a2_temperature_long_double.c
+    )
+
+    # Only the A2 model TUs receive A2's strict FP options. This does not
+    # change sealed EB5.1 code, A1 code, or the host application's flags.
+    set_source_files_properties(
+        src/external/ussa76_a2_temperature_float.c
+        src/external/ussa76_a2_temperature_double.c
+        src/external/ussa76_a2_temperature_long_double.c
+        PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
+    )
+
+    # Indicates that a private, temperature-only kernel was compiled in.
+    # It does NOT advertise a released public A2 API or density model.
+    target_compile_definitions(bbtc PRIVATE BBTC_HAS_USSA76_A2_TEMPERATURE=1)
+    unset(BBTC_A2_FP_FLAGS)
+endif()
+
 if(BBTC_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
