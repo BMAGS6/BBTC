@@ -224,6 +224,17 @@ option(
     OFF
 )
 
+# A2-P2 is separately opt-in and always depends on the A2-P1 kernel.
+# This preserves both the default-off build and temperature-only experiments.
+option(
+    BBTC_ENABLE_USSA76_A2_SPECIES
+    "Build experimental USSA76 A2 neutral-species number-density kernel"
+    OFF
+)
+if(BBTC_ENABLE_USSA76_A2_SPECIES AND NOT BBTC_ENABLE_USSA76_A2_TEMPERATURE)
+    message(FATAL_ERROR "USSA76 A2 species requires BBTC_ENABLE_USSA76_A2_TEMPERATURE=ON")
+endif()
+
 if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
     # Match A1's initial native floating-point qualification profile. This
     # protects the experiment from accidental cross-platform ABI drift.
@@ -258,6 +269,25 @@ if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
         src/external/ussa76_a2_temperature_long_double.c
         PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
     )
+
+    if(BBTC_ENABLE_USSA76_A2_SPECIES)
+        # A2-P2 is a private species-resolved numerical model, not a public
+        # EB5.1 atmosphere provider or a continuum sound-speed closure.
+        target_sources(bbtc PRIVATE
+            src/external/ussa76_a2_species_internal.h
+            src/external/ussa76_a2_species_family_impl.h
+            src/external/ussa76_a2_species_float.c
+            src/external/ussa76_a2_species_double.c
+            src/external/ussa76_a2_species_long_double.c
+        )
+        set_source_files_properties(
+            src/external/ussa76_a2_species_float.c
+            src/external/ussa76_a2_species_double.c
+            src/external/ussa76_a2_species_long_double.c
+            PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
+        )
+        target_compile_definitions(bbtc PRIVATE BBTC_HAS_USSA76_A2_SPECIES=1)
+    endif()
 
     # Indicates that a private, temperature-only kernel was compiled in.
     # It does NOT advertise a released public A2 API or density model.

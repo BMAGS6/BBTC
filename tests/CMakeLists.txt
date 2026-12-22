@@ -1503,3 +1503,33 @@ if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
         COMMAND bbtc_test_eb_ussa76_a2_temperature
     )
 endif()
+
+# A2-P2 checks all three native families against USSA76 Table 14 and its
+# definition of atomic-hydrogen availability. This is a separate opt-in test.
+if(BBTC_ENABLE_USSA76_A2_SPECIES)
+    add_executable(
+        bbtc_test_eb_ussa76_a2_species
+        test_eb_ussa76_a2_species.c
+    )
+    target_include_directories(
+        bbtc_test_eb_ussa76_a2_species
+        PRIVATE
+            "${PROJECT_SOURCE_DIR}/src"
+    )
+    target_link_libraries(
+        bbtc_test_eb_ussa76_a2_species
+        PRIVATE
+            bbtc::bbtc
+    )
+    set_target_properties(
+        bbtc_test_eb_ussa76_a2_species
+        PROPERTIES
+            C_EXTENSIONS OFF
+            C_STANDARD 23
+            C_STANDARD_REQUIRED ON
+    )
+    add_test(
+        NAME bbtc.eb_ussa76_a2_species
+        COMMAND bbtc_test_eb_ussa76_a2_species
+    )
+endif()

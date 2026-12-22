@@ -31,20 +31,62 @@ a2_temperature_reference_t;
 
 static const a2_temperature_reference_t references[] =
 {
-    {   86'000, 186.8673L },
-    {   91'000, 186.8673L },
-    {   95'000, 188.41827640311324503035546609418009L },
-    {  100'000, 195.08134433524690182143874227726145L },
-    {  105'000, 208.83519428216185123687932409126583L },
-    {  110'000, 240.0L },
-    {  115'000, 300.0L },
-    {  120'000, 360.0L },
-    {  130'000, 469.26797841934203069531443433213724L },
-    {  150'000, 634.39203311135354791763186647107133L },
-    {  200'000, 854.55909079805502947911243525627929L },
-    {  300'000, 976.00780168318887352319261053745155L },
-    {  500'000, 999.23560176261506862784428985482807L },
-    {1'000'000, 999.99968559811175187557689680883440L }
+    {
+        .geometric_altitude_m = 86'000,
+        .kinetic_temperature_k = 186.8673L
+    },
+    {
+        .geometric_altitude_m = 91'000,
+        .kinetic_temperature_k = 186.8673L
+    },
+    {
+        .geometric_altitude_m = 95'000,
+        .kinetic_temperature_k = 188.41827640311324503035546609418009L
+    },
+    {
+        .geometric_altitude_m = 100'000,
+        .kinetic_temperature_k = 195.08134433524690182143874227726145L
+    },
+    {
+        .geometric_altitude_m = 105'000,
+        .kinetic_temperature_k = 208.83519428216185123687932409126583L
+    },
+    {
+        .geometric_altitude_m = 110'000,
+        .kinetic_temperature_k = 240.0L
+    },
+    {
+        .geometric_altitude_m = 115'000,
+        .kinetic_temperature_k = 300.0L
+    },
+    {
+        .geometric_altitude_m = 120'000,
+        .kinetic_temperature_k = 360.0L
+    },
+    {
+        .geometric_altitude_m = 130'000,
+        .kinetic_temperature_k = 469.26797841934203069531443433213724L
+    },
+    {
+        .geometric_altitude_m = 150'000,
+        .kinetic_temperature_k = 634.39203311135354791763186647107133L
+    },
+    {
+        .geometric_altitude_m = 200'000,
+        .kinetic_temperature_k = 854.55909079805502947911243525627929L
+    },
+    {
+        .geometric_altitude_m = 300'000,
+        .kinetic_temperature_k = 976.00780168318887352319261053745155L
+    },
+    {
+        .geometric_altitude_m = 500'000,
+        .kinetic_temperature_k = 999.23560176261506862784428985482807L
+    },
+    {
+        .geometric_altitude_m = 1'000'000,
+        .kinetic_temperature_k = 999.99968559811175187557689680883440L
+    }
 };
 
 static int report_failure(const char* family, int step)
@@ -97,9 +139,16 @@ static int check_##NAME(void)                                                   
     for (size_t i = 0u; i < sizeof(references) / sizeof(references[0]); ++i)              \
     {                                                                                     \
         temperature = (TYPE)NAN;                                                          \
-        if (EVALUATE((TYPE)references[i].geometric_altitude_m, &temperature)              \
-            != BBTC_STATUS_SUCCESS)                                                       \
+        const bbtc_status_e evaluation_status =                                           \
+            EVALUATE((TYPE)references[i].geometric_altitude_m, &temperature);             \
+        if (evaluation_status != BBTC_STATUS_SUCCESS)                                     \
+        {                                                                                 \
+            fprintf(stderr, "A2 %s: altitude %d m, status %d (%s), rounding %d, "         \
+                    "temperature %.18Lg K\n", #NAME, references[i].geometric_altitude_m,  \
+                    (int)evaluation_status, bbtc_status_string(evaluation_status),        \
+                    fegetround(), (long double)temperature);                              \
             return report_failure(#NAME, 7);                                              \
+        }                                                                                 \
                                                                                           \
         if (!isfinite(temperature) || !(temperature > (TYPE)0.0)                          \
             || fabsl((long double)temperature - references[i].kinetic_temperature_k)      \
