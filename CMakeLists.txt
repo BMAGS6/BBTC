@@ -235,6 +235,18 @@ if(BBTC_ENABLE_USSA76_A2_SPECIES AND NOT BBTC_ENABLE_USSA76_A2_TEMPERATURE)
     message(FATAL_ERROR "USSA76 A2 species requires BBTC_ENABLE_USSA76_A2_TEMPERATURE=ON")
 endif()
 
+# A2-P3 exposes an opt-in source-defined kinetic-temperature/species result.
+# The result is available only when both private physics kernels are enabled.
+# It does not imply that continuum aerodynamics or sound speed are applicable.
+option(
+    BBTC_ENABLE_USSA76_A2_RESULT
+    "Build experimental full USSA76 A2 upper-atmosphere result"
+    OFF
+)
+if(BBTC_ENABLE_USSA76_A2_RESULT AND NOT BBTC_ENABLE_USSA76_A2_SPECIES)
+    message(FATAL_ERROR "USSA76 A2 result requires BBTC_ENABLE_USSA76_A2_SPECIES=ON")
+endif()
+
 if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
     # Match A1's initial native floating-point qualification profile. This
     # protects the experiment from accidental cross-platform ABI drift.
@@ -287,6 +299,25 @@ if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
             PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
         )
         target_compile_definitions(bbtc PRIVATE BBTC_HAS_USSA76_A2_SPECIES=1)
+    endif()
+
+    if(BBTC_ENABLE_USSA76_A2_RESULT)
+        # A2-P3 is a public API *candidate*, not an EB5.1 atmosphere provider.
+        # Its sample deliberately has no continuum sound-speed field.
+        target_sources(bbtc PRIVATE
+            include/bbtc/external_ballistics/ussa76_a2.h
+            src/external/ussa76_a2_result_family_impl.h
+            src/external/ussa76_a2_result_float.c
+            src/external/ussa76_a2_result_double.c
+            src/external/ussa76_a2_result_long_double.c
+        )
+        set_source_files_properties(
+            src/external/ussa76_a2_result_float.c
+            src/external/ussa76_a2_result_double.c
+            src/external/ussa76_a2_result_long_double.c
+            PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
+        )
+        target_compile_definitions(bbtc PUBLIC BBTC_HAS_USSA76_A2_RESULT=1)
     endif()
 
     # Indicates that a private, temperature-only kernel was compiled in.

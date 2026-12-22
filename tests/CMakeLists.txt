@@ -1533,3 +1533,41 @@ if(BBTC_ENABLE_USSA76_A2_SPECIES)
         COMMAND bbtc_test_eb_ussa76_a2_species
     )
 endif()
+
+
+# A2-P3 combines two existing independent kernels in a dedicated *result*,
+# not an unsafe adaptation to the EB5.1 continuum atmosphere interface.
+if(BBTC_ENABLE_USSA76_A2_RESULT)
+    add_executable(
+        bbtc_test_eb_ussa76_a2_result
+        test_eb_ussa76_a2_result.c
+    )
+    target_link_libraries(bbtc_test_eb_ussa76_a2_result PRIVATE bbtc::bbtc)
+    set_target_properties(bbtc_test_eb_ussa76_a2_result PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+    )
+    add_test(
+        NAME bbtc.eb_ussa76_a2_result
+        COMMAND bbtc_test_eb_ussa76_a2_result
+    )
+
+    # C++ is only a smoke consumer of the public header; BBTC stays C23.
+    if(CMAKE_CXX_COMPILER_LOADED)
+        add_executable(
+            bbtc_test_eb_ussa76_a2_result_cpp
+            test_eb_ussa76_a2_result_cpp.cpp
+        )
+        target_link_libraries(bbtc_test_eb_ussa76_a2_result_cpp PRIVATE bbtc::bbtc)
+        set_target_properties(bbtc_test_eb_ussa76_a2_result_cpp PROPERTIES
+            CXX_EXTENSIONS OFF
+            CXX_STANDARD 11
+            CXX_STANDARD_REQUIRED ON
+        )
+        add_test(
+            NAME bbtc.eb_ussa76_a2_result_cpp
+            COMMAND bbtc_test_eb_ussa76_a2_result_cpp
+        )
+    endif()
+endif()
