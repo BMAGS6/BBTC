@@ -247,6 +247,23 @@ if(BBTC_ENABLE_USSA76_A2_RESULT AND NOT BBTC_ENABLE_USSA76_A2_SPECIES)
     message(FATAL_ERROR "USSA76 A2 result requires BBTC_ENABLE_USSA76_A2_SPECIES=ON")
 endif()
 
+# A2-P4a is a separately gated source-domain dispatcher, not a blanket
+# EB5.1 atmosphere-provider adapter. Its output carries either A1's existing
+# four-field sample or A2's richer species result, tagged without conversion.
+# A1 and A2-P3 must both be enabled explicitly; their other prerequisites
+# are enforced above (A1) and by the A2 result gate (A2-P1/P2/P3).
+option(
+    BBTC_ENABLE_USSA76_A2_DISPATCH
+    "Build experimental direct A1/A2 USSA76 geometric-altitude dispatcher"
+    OFF
+)
+if(BBTC_ENABLE_USSA76_A2_DISPATCH
+   AND (NOT BBTC_ENABLE_USSA76_A1 OR NOT BBTC_ENABLE_USSA76_A2_RESULT))
+    message(FATAL_ERROR
+        "USSA76 A2 dispatch requires BBTC_ENABLE_USSA76_A1=ON and "
+        "BBTC_ENABLE_USSA76_A2_RESULT=ON")
+endif()
+
 if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
     # Match A1's initial native floating-point qualification profile. This
     # protects the experiment from accidental cross-platform ABI drift.
@@ -318,6 +335,25 @@ if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
             PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
         )
         target_compile_definitions(bbtc PUBLIC BBTC_HAS_USSA76_A2_RESULT=1)
+
+        if(BBTC_ENABLE_USSA76_A2_DISPATCH)
+            # A2-P4a only dispatches direct geometric altitudes. No speed-of-
+            # sound is manufactured for A2, and A1's adapter is unchanged.
+            target_sources(bbtc PRIVATE
+                include/bbtc/external_ballistics/ussa76_dispatch.h
+                src/external/ussa76_dispatch_family_impl.h
+                src/external/ussa76_dispatch_float.c
+                src/external/ussa76_dispatch_double.c
+                src/external/ussa76_dispatch_long_double.c
+            )
+            set_source_files_properties(
+                src/external/ussa76_dispatch_float.c
+                src/external/ussa76_dispatch_double.c
+                src/external/ussa76_dispatch_long_double.c
+                PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
+            )
+            target_compile_definitions(bbtc PUBLIC BBTC_HAS_USSA76_A2_DISPATCH=1)
+        endif()
     endif()
 
     # Indicates that a private, temperature-only kernel was compiled in.

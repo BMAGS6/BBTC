@@ -1571,3 +1571,40 @@ if(BBTC_ENABLE_USSA76_A2_RESULT)
         )
     endif()
 endif()
+
+# A2-P4a validates the exact A1-owned 86 km boundary, native nextafter
+# successors, no-fallback status propagation, and inactive-record zeroing.
+# This is an opt-in direct-geometry model; no EB5.1 upper provider is claimed.
+if(BBTC_ENABLE_USSA76_A2_DISPATCH)
+    add_executable(
+        bbtc_test_eb_ussa76_a2_dispatch
+        test_eb_ussa76_a2_dispatch.c
+    )
+    target_link_libraries(bbtc_test_eb_ussa76_a2_dispatch PRIVATE bbtc::bbtc)
+    set_target_properties(bbtc_test_eb_ussa76_a2_dispatch PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+    )
+    add_test(
+        NAME bbtc.eb_ussa76_a2_dispatch
+        COMMAND bbtc_test_eb_ussa76_a2_dispatch
+    )
+
+    if(CMAKE_CXX_COMPILER_LOADED)
+        add_executable(
+            bbtc_test_eb_ussa76_a2_dispatch_cpp
+            test_eb_ussa76_a2_dispatch_cpp.cpp
+        )
+        target_link_libraries(bbtc_test_eb_ussa76_a2_dispatch_cpp PRIVATE bbtc::bbtc)
+        set_target_properties(bbtc_test_eb_ussa76_a2_dispatch_cpp PROPERTIES
+            CXX_EXTENSIONS OFF
+            CXX_STANDARD 20
+            CXX_STANDARD_REQUIRED ON
+        )
+        add_test(
+            NAME bbtc.eb_ussa76_a2_dispatch_cpp
+            COMMAND bbtc_test_eb_ussa76_a2_dispatch_cpp
+        )
+    endif()
+endif()
