@@ -192,9 +192,11 @@ if(BBTC_ENABLE_USSA76_A1)
 
     target_sources(bbtc PRIVATE
         include/bbtc/external_ballistics/ussa76_a1.h
+        include/bbtc/external_ballistics/ussa76_a1_provider.h
         src/external/ussa76_a1_float.c
         src/external/ussa76_a1_double.c
         src/external/ussa76_a1_long_double.c
+        src/external/ussa76_a1_provider.c
         src/external/ussa76_a1_family_impl.h
         src/external/ussa76_a1_exact_internal.h
     )
@@ -205,6 +207,7 @@ if(BBTC_ENABLE_USSA76_A1)
         src/external/ussa76_a1_float.c
         src/external/ussa76_a1_double.c
         src/external/ussa76_a1_long_double.c
+        src/external/ussa76_a1_provider.c
         PROPERTIES COMPILE_OPTIONS "${BBTC_A1_FP_FLAGS}"
     )
 

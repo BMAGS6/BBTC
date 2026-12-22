@@ -1440,4 +1440,38 @@ if(BBTC_ENABLE_USSA76_A1)
         NAME bbtc.eb_ussa76_a1_contract
         COMMAND bbtc_test_eb_ussa76_a1_contract
     )
+
+    add_executable(
+        bbtc_test_eb_ussa76_a1_provider
+        test_eb_ussa76_a1_provider.c
+    )
+
+    target_link_libraries(bbtc_test_eb_ussa76_a1_provider PRIVATE bbtc::bbtc)
+    set_target_properties(bbtc_test_eb_ussa76_a1_provider PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+    )
+    add_test(
+        NAME bbtc.eb_ussa76_a1_provider
+        COMMAND bbtc_test_eb_ussa76_a1_provider
+    )
+
+    if(CMAKE_CXX_COMPILER_LOADED)
+        add_executable(
+            bbtc_test_eb_ussa76_a1_provider_cpp
+            test_eb_ussa76_a1_provider_cpp.cpp
+        )
+
+        target_link_libraries(bbtc_test_eb_ussa76_a1_provider_cpp PRIVATE bbtc::bbtc)
+        set_target_properties(bbtc_test_eb_ussa76_a1_provider_cpp PROPERTIES
+            CXX_EXTENSIONS OFF
+            CXX_STANDARD 20
+            CXX_STANDARD_REQUIRED ON
+        )
+        add_test(
+            NAME bbtc.eb_ussa76_a1_provider_cpp
+            COMMAND bbtc_test_eb_ussa76_a1_provider_cpp
+        )
+    endif()
 endif()
