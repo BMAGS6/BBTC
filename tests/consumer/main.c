@@ -2068,7 +2068,11 @@ check_external_ballistics_inertial_aerodynamic_provider_contract(void)
             .reference_diameter_m = 1.0,
             .reference_area_m2 = 1.0
         },
-        .constant_force_moment = {0},
+        .constant_force_moment =
+        {
+            .applied_force_reference_n = { .x = 0.0, .y = 0.0, .z = 0.0 },
+            .applied_moment_body_n_m = { .x = 0.0, .y = 0.0, .z = 0.0 }
+        },
         .reference_frame_provider =
         {
             .sample = consumer_inertial_aerodynamic_reference_frame,
