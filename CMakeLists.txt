@@ -170,6 +170,48 @@ set_target_properties(
         C_STANDARD_REQUIRED ON
 )
 
+# EB5.2 A1-N5 production *candidate*: opt-in until production qualification.
+# This toggle does not alter the sealed EB5.1 default library/test baseline.
+option(BBTC_ENABLE_USSA76_A1 "Build experimental direct USSA76 A1 provider" OFF)
+
+if(BBTC_ENABLE_USSA76_A1)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux"
+       OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+        message(FATAL_ERROR "Initial USSA76 A1 profile requires Linux x86-64")
+    endif()
+
+    set(BBTC_A1_FP_FLAGS -fno-fast-math -ffp-contract=off)
+    if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        list(APPEND BBTC_A1_FP_FLAGS
+             -frounding-math -ftrapping-math -fexcess-precision=standard)
+    elseif(CMAKE_C_COMPILER_ID STREQUAL "Clang")
+        list(APPEND BBTC_A1_FP_FLAGS -ffp-model=strict)
+    else()
+        message(FATAL_ERROR "Initial USSA76 A1 profile requires GCC or Clang")
+    endif()
+
+    target_sources(bbtc PRIVATE
+        include/bbtc/external_ballistics/ussa76_a1.h
+        src/external/ussa76_a1_float.c
+        src/external/ussa76_a1_double.c
+        src/external/ussa76_a1_long_double.c
+        src/external/ussa76_a1_family_impl.h
+        src/external/ussa76_a1_exact_internal.h
+    )
+
+    # Apply the audited compiler/fenv options ONLY to A1 model translation
+    # units, not to any sealed EB5.1 source or a host's other C code.
+    set_source_files_properties(
+        src/external/ussa76_a1_float.c
+        src/external/ussa76_a1_double.c
+        src/external/ussa76_a1_long_double.c
+        PROPERTIES COMPILE_OPTIONS "${BBTC_A1_FP_FLAGS}"
+    )
+
+    target_compile_definitions(bbtc PUBLIC BBTC_HAS_USSA76_A1=1)
+    unset(BBTC_A1_FP_FLAGS)
+endif()
+
 if(BBTC_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

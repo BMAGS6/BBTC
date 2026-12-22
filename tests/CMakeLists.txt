@@ -1386,3 +1386,58 @@ if(CMAKE_CXX_COMPILER_LOADED)
         COMMAND bbtc_test_eb_environment_composition_cpp
     )
 endif()
+
+# Experimental production A1 uses the existing public sample/status contracts.
+# The default EB5.1 test baseline remains unchanged until opt-in.
+if(BBTC_ENABLE_USSA76_A1)
+    find_package(Threads REQUIRED)
+
+    add_executable(
+        bbtc_test_eb_ussa76_a1
+        test_eb_ussa76_a1.c
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_ussa76_a1
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    set_target_properties(
+        bbtc_test_eb_ussa76_a1
+        PROPERTIES
+            C_EXTENSIONS OFF
+            C_STANDARD 23
+            C_STANDARD_REQUIRED ON
+    )
+
+    add_test(
+        NAME bbtc.eb_ussa76_a1
+        COMMAND bbtc_test_eb_ussa76_a1
+    )
+
+    add_executable(
+        bbtc_test_eb_ussa76_a1_contract
+        test_eb_ussa76_a1_contract.c
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_ussa76_a1_contract
+        PRIVATE
+            bbtc::bbtc
+            Threads::Threads
+    )
+
+    set_target_properties(
+        bbtc_test_eb_ussa76_a1_contract
+        PROPERTIES
+            C_EXTENSIONS OFF
+            C_STANDARD 23
+            C_STANDARD_REQUIRED ON
+    )
+
+    add_test(
+        NAME bbtc.eb_ussa76_a1_contract
+        COMMAND bbtc_test_eb_ussa76_a1_contract
+    )
+endif()
