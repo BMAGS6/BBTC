@@ -264,6 +264,19 @@ if(BBTC_ENABLE_USSA76_A2_DISPATCH
         "BBTC_ENABLE_USSA76_A2_RESULT=ON")
 endif()
 
+# A2-P4b maps caller-defined Cartesian positions to GEOMETRIC altitude and
+# delegates unchanged to the P4a tagged direct dispatcher. This must not
+# advertise an EB5.1 four-field provider for the rarefied A2 atmosphere.
+option(
+    BBTC_ENABLE_USSA76_A2_WORLD
+    "Build experimental world-coordinate A1/A2 USSA76 dispatcher adapter"
+    OFF
+)
+if(BBTC_ENABLE_USSA76_A2_WORLD AND NOT BBTC_ENABLE_USSA76_A2_DISPATCH)
+    message(FATAL_ERROR
+        "USSA76 world adapter requires BBTC_ENABLE_USSA76_A2_DISPATCH=ON")
+endif()
+
 if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
     # Match A1's initial native floating-point qualification profile. This
     # protects the experiment from accidental cross-platform ABI drift.
@@ -353,6 +366,26 @@ if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
                 PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
             )
             target_compile_definitions(bbtc PUBLIC BBTC_HAS_USSA76_A2_DISPATCH=1)
+
+            if(BBTC_ENABLE_USSA76_A2_WORLD)
+                # No new atmosphere equations: only a native world-to-altitude
+                # projection followed by the existing tagged A1/A2 dispatcher.
+                # The shared request validator retains A1-P2 input precedence.
+                target_sources(bbtc PRIVATE
+                    include/bbtc/external_ballistics/ussa76_world.h
+                    src/external/ussa76_world_family_impl.h
+                    src/external/ussa76_world_float.c
+                    src/external/ussa76_world_double.c
+                    src/external/ussa76_world_long_double.c
+                )
+                set_source_files_properties(
+                    src/external/ussa76_world_float.c
+                    src/external/ussa76_world_double.c
+                    src/external/ussa76_world_long_double.c
+                    PROPERTIES COMPILE_OPTIONS "${BBTC_A2_FP_FLAGS}"
+                )
+                target_compile_definitions(bbtc PUBLIC BBTC_HAS_USSA76_A2_WORLD=1)
+            endif()
         endif()
     endif()
 

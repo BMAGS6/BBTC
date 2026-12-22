@@ -1608,3 +1608,40 @@ if(BBTC_ENABLE_USSA76_A2_DISPATCH)
         )
     endif()
 endif()
+
+# A2-P4b is an explicit spatial adapter: no new USSA76 atmospheric equations.
+# Validate native projection, error ordering, exact branch selection, and the
+# tagged lower/upper result; C++ verifies consumer header/linkage compatibility.
+if(BBTC_ENABLE_USSA76_A2_WORLD)
+    add_executable(
+        bbtc_test_eb_ussa76_a2_world
+        test_eb_ussa76_a2_world.c
+    )
+    target_link_libraries(bbtc_test_eb_ussa76_a2_world PRIVATE bbtc::bbtc)
+    set_target_properties(bbtc_test_eb_ussa76_a2_world PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+    )
+    add_test(
+        NAME bbtc.eb_ussa76_a2_world
+        COMMAND bbtc_test_eb_ussa76_a2_world
+    )
+
+    if(CMAKE_CXX_COMPILER_LOADED)
+        add_executable(
+            bbtc_test_eb_ussa76_a2_world_cpp
+            test_eb_ussa76_a2_world_cpp.cpp
+        )
+        target_link_libraries(bbtc_test_eb_ussa76_a2_world_cpp PRIVATE bbtc::bbtc)
+        set_target_properties(bbtc_test_eb_ussa76_a2_world_cpp PROPERTIES
+            CXX_EXTENSIONS OFF
+            CXX_STANDARD 20
+            CXX_STANDARD_REQUIRED ON
+        )
+        add_test(
+            NAME bbtc.eb_ussa76_a2_world_cpp
+            COMMAND bbtc_test_eb_ussa76_a2_world_cpp
+        )
+    endif()
+endif()
