@@ -633,20 +633,25 @@ BBTC_TEST_DEFINE_LEGACY_CALLBACK(
             return EXIT_FAILURE;                                               \
         }                                                                      \
                                                                                \
+        /* C signbit returns zero or an arbitrary nonzero value, NOT a      \
+         * canonical Boolean. GCC may constant-fold one operand to 1 while   \
+         * extracting a different nonzero sign mask from the other at -O3.   \
+         * Normalize both sides before comparing their signs.                \
+         */                                                                  \
         if (angles.angle_of_attack_rad                                         \
                 != original_angles.angle_of_attack_rad                         \
             || angles.sideslip_angle_rad                                       \
                 != original_angles.sideslip_angle_rad                          \
-            || signbit(angles.angle_of_attack_rad)                             \
-                != signbit(original_angles.angle_of_attack_rad)                \
+            || !!signbit(angles.angle_of_attack_rad)                           \
+                != !!signbit(original_angles.angle_of_attack_rad)              \
             || rates.spin_rate_parameter != original_rates.spin_rate_parameter \
             || rates.pitch_rate_parameter                                      \
                 != original_rates.pitch_rate_parameter                         \
             || rates.yaw_rate_parameter != original_rates.yaw_rate_parameter   \
-            || signbit(rates.spin_rate_parameter)                              \
-                != signbit(original_rates.spin_rate_parameter)                 \
-            || signbit(rates.yaw_rate_parameter)                               \
-                != signbit(original_rates.yaw_rate_parameter))                 \
+            || !!signbit(rates.spin_rate_parameter)                            \
+                != !!signbit(original_rates.spin_rate_parameter)               \
+            || !!signbit(rates.yaw_rate_parameter)                              \
+                != !!signbit(original_rates.yaw_rate_parameter))               \
         {                                                                      \
             return EXIT_FAILURE;                                               \
         }                                                                      \
