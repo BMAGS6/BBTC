@@ -47,6 +47,22 @@ add_test(
     COMMAND bbtc_test_eb_reference_drag_catalog
 )
 
+# Drag-1b0: optional offline Python unit tests for provenance tooling.
+# The production library does not depend on Python and no source downloading
+# occurs during build or test. Keep the compiler-only configuration supported.
+find_package(Python3 3.9 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(
+        NAME bbtc.eb_reference_drag_source_comparison_tool
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            -m unittest discover
+            -s "${CMAKE_CURRENT_SOURCE_DIR}"
+            -p "test_drag_reference_source_comparison.py"
+            -v
+    )
+endif()
+
 add_executable(
     bbtc_test_precision
     test_precision.c

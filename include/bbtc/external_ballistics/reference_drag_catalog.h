@@ -18,7 +18,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if __STDC_VERSION__ < 202311L
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ < 202311L
 #   include <stdbool.h>
 #endif
 
