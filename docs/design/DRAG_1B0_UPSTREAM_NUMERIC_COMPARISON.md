@@ -94,6 +94,42 @@ cannot convert a G-function into a dimensionless Cd curve.
 The comparator deliberately labels GL as **blocked in all cases**, including
 if all of its numeric ordinates match the candidate Olin column.
 
+### Observed provenance outcome: three positional disagreements in GL
+
+The independently saved JBM `olin.txt` and the original, pinned BBTC
+`CSV_Files/GL.csv` each have **33 GL ordinates**. The Drag-1b0 comparator
+reported **three same-position ordinate mismatches**, all in rows 31–33
+(one-based data row numbers):
+
+| Data row | Legacy BBTC (nominal Mach, G ordinate) | JBM Olin (ft/s, GL ordinate) |
+|---:|---|---|
+| 31 | `(3.199067, 0.6090)` | `(3400, 0.5716)` |
+| 32 | `(3.021341, 0.5716)` | `(3500, 0.5907)` |
+| 33 | `(3.110204, 0.5907)` | `(3600, 0.6090)` |
+
+The final three ordinate values are a **cyclic permutation**, not three
+new numerical values: BBTC has `0.6090, 0.5716, 0.5907`, while Olin lists
+`0.5716, 0.5907, 0.6090`. The remaining 30 ordered ordinates agree, and
+all 33 ordinate values agree as a multiset. **Neither a matching multiset
+nor a hypothetical row reordering is sufficient to define a usable
+interpolation function.** The comparator correctly reports a failed ordered
+GL match while allowing the nine separately compared Cd/Mach tables to pass.
+
+A separate historical defect remains at legacy rows 10 and 12: the nominal
+Mach value `1.155219` occurs twice, with conflicting ordinate values
+`0.1663` and `0.2033`. Olin associates those ordinates with 1300 ft/s and
+1500 ft/s, respectively. The archived legacy axes have no independently
+verified conversion assumptions. These defects are **independent of the
+three tail-row positional disagreements**. Do not invent a corrected Mach
+value, rearrange the records in production, or interpret this G-function as
+`Cd(Mach)`.
+
+**Acceptance disposition:** historical provenance relationship strengthened;
+GL structural validation remains failed, physical quantity remains
+`HISTORICAL_G`, and built-in availability and scientific qualification
+remain closed. Raw original bytes, the upstream source SHA-256 hashes, and
+the comparator JSON belong in the external Drag-1b research evidence archive.
+
 ## Scientific release gates remaining after comparison
 
 Before any compiled-in reference table becomes available:
