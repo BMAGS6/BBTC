@@ -19,6 +19,7 @@ from qualify_linear_table import (  # noqa: E402
     floor_log2_positive,
     hexadecimal_to_fraction,
     interpolation_exact,
+    ordinate_cancellation_indicator,
     power_two,
     ulp_at,
 )
@@ -70,6 +71,40 @@ class ExactMathTests(unittest.TestCase):
         self.assertEqual(ulp_at(Fraction(0), double), power_two(-1074))
         self.assertEqual(ulp_at(power_two(-1073), double), power_two(-1074))
         self.assertEqual(ulp_at(Fraction(2), double), power_two(-51))
+
+    def test_ordinate_cancellation_indicator_no_cancellation(self):
+        """A same-sign weighted sum has unit cancellation indicator."""
+        self.assertEqual(
+            ordinate_cancellation_indicator(
+                Fraction(0), Fraction(2), Fraction(2), Fraction(6),
+                Fraction(1), Fraction(4)
+            ),
+            Fraction(1),
+        )
+
+    def test_ordinate_cancellation_indicator_strong_cancellation(self):
+        """An almost cancelling sum has a large *exact* indicator."""
+        delta = Fraction(1, 1 << 20)
+        result = delta / 2
+        self.assertEqual(
+            ordinate_cancellation_indicator(
+                Fraction(0), Fraction(1), Fraction(2), -Fraction(1) + delta,
+                Fraction(1), result
+            ),
+            (Fraction(1) - delta / 2) / (delta / 2),
+        )
+
+    def test_ordinate_cancellation_indicator_zero_and_invalid(self):
+        """Exact zero has no finite relative error or cancellation ratio."""
+        self.assertIsNone(ordinate_cancellation_indicator(
+            Fraction(0), Fraction(1), Fraction(2), Fraction(-1),
+            Fraction(1), Fraction(0)
+        ))
+        with self.assertRaises(OracleError):
+            ordinate_cancellation_indicator(
+                Fraction(1), Fraction(1), Fraction(1), Fraction(2),
+                Fraction(1), Fraction(1)
+            )
 
     def test_reject_invalid_intervals(self):
         with self.assertRaises(OracleError):

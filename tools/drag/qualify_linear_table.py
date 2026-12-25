@@ -33,7 +33,7 @@ import random
 import re
 import subprocess
 import sys
-from typing import NamedTuple
+from typing import NamedTuple, Optional
 
 HEX_PATTERN = re.compile(r"^([+-]?)0x([0-9a-f]+)(?:\.([0-9a-f]*))?p([+-]?\d+)$", re.I)
 FAMILIES = ("f", "d", "l")
@@ -115,6 +115,33 @@ def ulp_at(reference: Fraction, fmt: Format) -> Fraction:
         exponent = max(exponent,
                        floor_log2_positive(abs(reference)) - fmt.precision + 1)
     return power_two(exponent)
+
+
+def ordinate_cancellation_indicator(
+    x0: Fraction, y0: Fraction, x1: Fraction, y1: Fraction,
+    x: Fraction, exact: Fraction,
+) -> Optional[Fraction]:
+    """Measure cancellation between exact weighted ordinate contributions.
+
+    Let w=(x-x0)/(x1-x0) and A=(1-w)*y0, B=w*y1. For a nonzero exact
+    answer A+B, report (abs(A)+abs(B))/abs(A+B). This is at least one when
+    the contributions have the same sign and grows when opposing terms nearly
+    cancel. It is an *ordinate-contribution cancellation indicator*, NOT the
+    full condition number of the five-input interpolation problem: it does
+    not quantify coordinate quantization or perturbations to x, x0, and x1.
+
+    The exact-zero case has no finite relative denominator and returns None;
+    callers must inspect its absolute error separately. Computation uses only
+    Fraction and is independent of BBTC's floating-point implementation.
+    """
+    if x1 <= x0 or x < x0 or x > x1:
+        raise OracleError("cancellation indicator requires a valid interval")
+    if exact == 0:
+        return None
+    weight = (x - x0) / (x1 - x0)
+    left = (1 - weight) * y0
+    right = weight * y1
+    return (abs(left) + abs(right)) / abs(exact)
 
 
 def scientific(value: Fraction) -> str:
@@ -230,6 +257,8 @@ def run(driver: Path, count: int, seed: int) -> dict:
             "samples": 0, "failure_count": 0,
             "max_ulp_error": "0", "max_absolute_error": "0",
             "max_relative_error_for_nonzero_reference": "0", "worst_ulp_case": None,
+            "worst_relative_case": None, "zero_reference_nonzero_error_count": 0,
+            "first_zero_reference_nonzero_error": None,
             "failures": [],
         }
     peaks: dict[str, tuple[Fraction, Fraction, Fraction]] = {
@@ -248,6 +277,8 @@ def run(driver: Path, count: int, seed: int) -> dict:
         error = abs(actual - exact)
         unit = ulp_at(exact, formats[family])
         ulps = error / unit
+        # Relative error is undefined for exact zero: do NOT misrepresent it
+        # as a zero-error case. Record every such nonzero absolute discrepancy.
         relative = error / abs(exact) if exact else Fraction(0)
         scale = max(Fraction(1), abs(y0), abs(y1))
         # Broad, explicit PRELIMINARY sanity guard; not a promise of 32 ULP.
@@ -266,6 +297,32 @@ def run(driver: Path, count: int, seed: int) -> dict:
                     "allowed_scale_envelope": scientific(envelope),
                 })
         previous_ulp, previous_abs, previous_rel = peaks[family]
+        if exact == 0 and error != 0:
+            destination["zero_reference_nonzero_error_count"] += 1
+            if destination["first_zero_reference_nonzero_error"] is None:
+                destination["first_zero_reference_nonzero_error"] = {
+                    "index": index, "request": list(request),
+                    "native_inputs_and_output_hex": fields[3:],
+                    "absolute_error": scientific(error),
+                }
+
+        # Keep complete reproducible evidence for the peak RELATIVE-error
+        # input. The largest ULP error can occur on a different case, and the
+        # scalar maximum alone gives no clue whether cancellation is involved.
+        if exact != 0 and relative > previous_rel:
+            cancellation = ordinate_cancellation_indicator(
+                x0, y0, x1, y1, x, exact
+            )
+            destination["worst_relative_case"] = {
+                "index": index,
+                "request": list(request),
+                "native_inputs_and_output_hex": fields[3:],
+                "reference": scientific(exact),
+                "absolute_error": scientific(error),
+                "relative_error": scientific(relative),
+                "ulp_error": scientific(ulps),
+                "ordinate_cancellation_indicator": scientific(cancellation),
+            }
         if ulps > previous_ulp:
             destination["worst_ulp_case"] = {
                 "index": index, "request": list(request),
@@ -285,6 +342,8 @@ def run(driver: Path, count: int, seed: int) -> dict:
         totals[family]["max_relative_error_for_nonzero_reference"] = scientific(relative)
 
     return {
+        "report_schema_version": 2,
+        "analysis_extension": "Drag-1b2b0 worst-relative and cancellation triage",
         "milestone": "Drag-1b2a independent rational interpolation accuracy characterization",
         "result": "PASS" if not any(t["failure_count"] for t in totals.values()) else "FAIL",
         "oracle": "Python Fraction of C hexadecimal native inputs, exact two-node line",
