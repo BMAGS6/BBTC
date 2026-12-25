@@ -22,6 +22,31 @@ add_test(
     COMMAND bbtc_test_status
 )
 
+# Drag-1a catalog and fail-closed validation; no numerical drag evaluator.
+add_executable(
+    bbtc_test_eb_reference_drag_catalog
+    test_eb_reference_drag_catalog.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_reference_drag_catalog
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_reference_drag_catalog
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_reference_drag_catalog
+    COMMAND bbtc_test_eb_reference_drag_catalog
+)
+
 add_executable(
     bbtc_test_precision
     test_precision.c
