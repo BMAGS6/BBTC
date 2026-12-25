@@ -63,6 +63,32 @@ if(Python3_Interpreter_FOUND)
     )
 endif()
 
+# Drag-1b1: unit-agnostic, checked native-scalar interpolation. This is
+# numerical infrastructure only and must not qualify a drag model implicitly.
+add_executable(
+    bbtc_test_numeric_linear_table
+    test_numeric_linear_table.c
+)
+
+target_link_libraries(
+    bbtc_test_numeric_linear_table
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_numeric_linear_table
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.numeric_linear_table
+    COMMAND bbtc_test_numeric_linear_table
+)
+
 add_executable(
     bbtc_test_precision
     test_precision.c
@@ -1398,6 +1424,35 @@ if(CMAKE_CXX_COMPILER_LOADED)
         NAME bbtc.cpp_header
         COMMAND bbtc_test_cpp_header
     )
+    # Drag-1b1 independent C++11 link and type-signature consumer.
+    add_executable(
+        bbtc_test_numeric_linear_table_cpp
+        test_numeric_linear_table_cpp.cpp
+    )
+
+    target_link_libraries(
+        bbtc_test_numeric_linear_table_cpp
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    target_compile_features(
+        bbtc_test_numeric_linear_table_cpp
+        PRIVATE
+            cxx_std_11
+    )
+
+    set_target_properties(
+        bbtc_test_numeric_linear_table_cpp
+        PROPERTIES
+            CXX_EXTENSIONS OFF
+    )
+
+    add_test(
+        NAME bbtc.numeric_linear_table_cpp
+        COMMAND bbtc_test_numeric_linear_table_cpp
+    )
+
     # EB5.1 independent C++11 consumer: bound B5 provider calls real C code.
     add_executable(
         bbtc_test_eb_environment_composition_cpp
