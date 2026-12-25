@@ -89,6 +89,53 @@ add_test(
     COMMAND bbtc_test_numeric_linear_table
 )
 
+# Drag-1b2a: exact-rational black-box accuracy CHARACTERIZATION, not physics.
+# This optional developer-only protocol links the real native-scalar
+# interpolator into a tiny C test driver. Python parses the driver's %a/%La
+# output as exact Fractions; no Python runtime is linked into bbtc::bbtc.
+# The independent oracle self-tests help prevent a false-green qualification.
+if(Python3_Interpreter_FOUND)
+    add_executable(
+        bbtc_linear_table_oracle_driver
+        "${CMAKE_CURRENT_SOURCE_DIR}/../tools/drag/linear_table_oracle_driver.c"
+    )
+
+    target_link_libraries(
+        bbtc_linear_table_oracle_driver
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    set_target_properties(
+        bbtc_linear_table_oracle_driver
+        PROPERTIES
+            C_EXTENSIONS OFF
+            C_STANDARD 23
+            C_STANDARD_REQUIRED ON
+    )
+
+    add_test(
+        NAME bbtc.numeric_linear_oracle_selftest
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            -m unittest discover
+            -s "${CMAKE_CURRENT_SOURCE_DIR}"
+            -p "test_numeric_linear_oracle.py"
+            -v
+    )
+
+    add_test(
+        NAME bbtc.numeric_linear_oracle
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../tools/drag/qualify_linear_table.py"
+            --driver "$<TARGET_FILE:bbtc_linear_table_oracle_driver>"
+            --cases 256
+            --seed 0xB16B2
+            --report "${CMAKE_CURRENT_BINARY_DIR}/drag_1b2a_oracle_report.json"
+    )
+endif()
+
 add_executable(
     bbtc_test_precision
     test_precision.c
