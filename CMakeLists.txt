@@ -59,6 +59,7 @@ add_library(
     include/bbtc/external_ballistics/reference_frame.h
     include/bbtc/external_ballistics/reference_frame_provider.h
     include/bbtc/external_ballistics/reference_drag_catalog.h
+    include/bbtc/external_ballistics/reference_drag_cd_table.h
     include/bbtc/numerics/linear_table.h
     include/bbtc/external_ballistics/relative_air.h
     include/bbtc/external_ballistics/state.h
@@ -116,6 +117,7 @@ add_library(
     src/external/reference_frame.c
     src/external/reference_frame_provider.c
     src/external/reference_drag_catalog.c
+    src/external/reference_drag_cd_table.c
     src/numerics/linear_table.c
     src/external/relative_air.c
     src/external/state.c

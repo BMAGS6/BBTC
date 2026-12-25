@@ -63,6 +63,32 @@ if(Python3_Interpreter_FOUND)
     )
 endif()
 
+# Drag-1b3b: caller-supplied dimensionless Cd(Mach) adapter. These tests use
+# manufactured coefficients only; no source dataset is qualified or shipped.
+add_executable(
+    bbtc_test_eb_reference_drag_cd_table
+    test_eb_reference_drag_cd_table.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_reference_drag_cd_table
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_reference_drag_cd_table
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_reference_drag_cd_table
+    COMMAND bbtc_test_eb_reference_drag_cd_table
+)
+
 # Drag-1b1: unit-agnostic, checked native-scalar interpolation. This is
 # numerical infrastructure only and must not qualify a drag model implicitly.
 add_executable(
@@ -1444,6 +1470,32 @@ if(NOT CMAKE_CXX_COMPILER_LOADED)
 endif()
 
 if(CMAKE_CXX_COMPILER_LOADED)
+    # Drag-1b3b: C++11 consumer test, registered after the optional C++
+    # language probe. Earlier registration silently omitted this test.
+    add_executable(
+        bbtc_test_eb_reference_drag_cd_table_cpp
+        test_eb_reference_drag_cd_table_cpp.cpp
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_reference_drag_cd_table_cpp
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    set_target_properties(
+        bbtc_test_eb_reference_drag_cd_table_cpp
+        PROPERTIES
+            CXX_EXTENSIONS OFF
+            CXX_STANDARD 11
+            CXX_STANDARD_REQUIRED ON
+    )
+
+    add_test(
+        NAME bbtc.eb_reference_drag_cd_table_cpp
+        COMMAND bbtc_test_eb_reference_drag_cd_table_cpp
+    )
+
     add_executable(
         bbtc_test_cpp_header
         test_cpp_header.cpp

@@ -53,6 +53,7 @@
 #include <bbtc/external_ballistics/reference_frame.h>
 #include <bbtc/external_ballistics/reference_frame_provider.h>
 #include <bbtc/external_ballistics/reference_drag_catalog.h>
+#include <bbtc/external_ballistics/reference_drag_cd_table.h>
 #include <bbtc/external_ballistics/relative_air.h>
 #include <bbtc/external_ballistics/state.h>
 #include <bbtc/external_ballistics/state_derivative.h>
