@@ -1550,6 +1550,33 @@ if(NOT CMAKE_CXX_COMPILER_LOADED)
 endif()
 
 if(CMAKE_CXX_COMPILER_LOADED)
+        add_executable(
+        bbtc_test_eb_trajectory_cpp
+        test_eb_trajectory_cpp.cpp
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_trajectory_cpp
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    target_compile_features(
+        bbtc_test_eb_trajectory_cpp
+        PRIVATE
+            cxx_std_11
+    )
+
+    set_target_properties(
+        bbtc_test_eb_trajectory_cpp
+        PROPERTIES
+            CXX_EXTENSIONS OFF
+    )
+
+    add_test(
+        NAME bbtc.eb_trajectory_cpp
+        COMMAND bbtc_test_eb_trajectory_cpp
+    )
     # Drag-1b3b: C++11 consumer test, registered after the optional C++
     # language probe. Earlier registration silently omitted this test.
     add_executable(
@@ -1630,6 +1657,56 @@ if(CMAKE_CXX_COMPILER_LOADED)
     add_test(
         NAME bbtc.eb_reference_drag_provider_cpp
         COMMAND bbtc_test_eb_reference_drag_provider_cpp
+    )
+
+    # Trajectory-1: public facade over EB3.5 + B11.
+    add_executable(
+        bbtc_test_eb_trajectory
+        test_eb_trajectory.c
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_trajectory
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    set_target_properties(
+        bbtc_test_eb_trajectory
+        PROPERTIES
+            C_EXTENSIONS OFF
+            C_STANDARD 23
+            C_STANDARD_REQUIRED ON
+    )
+
+    add_test(
+        NAME bbtc.eb_trajectory
+        COMMAND bbtc_test_eb_trajectory
+    )
+
+    # Trajectory-1 export tests.
+    add_executable(
+        bbtc_test_eb_trajectory_export
+        test_eb_trajectory_export.c
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_trajectory_export
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    set_target_properties(
+        bbtc_test_eb_trajectory_export
+        PROPERTIES
+            C_EXTENSIONS OFF
+            C_STANDARD 23
+            C_STANDARD_REQUIRED ON
+    )
+
+    add_test(
+        NAME bbtc.eb_trajectory_export
+        COMMAND bbtc_test_eb_trajectory_export
     )
 
     # Drag-1b1 independent C++11 link and type-signature consumer.
