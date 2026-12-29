@@ -1,5 +1,5 @@
 /**
- * @file
+ * @file integrator.c
  * @brief Transactional fixed-step RK4 integration for EB0.1-B11.
  *
  * This implementation deliberately performs no equations of motion. It asks a

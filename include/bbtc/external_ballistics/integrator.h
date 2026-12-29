@@ -1,5 +1,5 @@
 /**
- * @file
+ * @file integrator.h
  * @brief Fixed-step Runge-Kutta integration for external-ballistics state.
  *
  * EB0.1-B11 defines the first public numerical-integration operation in the
