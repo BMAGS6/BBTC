@@ -89,6 +89,86 @@ add_test(
     COMMAND bbtc_test_eb_reference_drag_cd_table
 )
 
+# Drag-1b3c: immutable attributed built-in reference Cd(Mach) datasets.
+# Requires that tools/drag/generate_builtin_reference_data.py has been run
+# to populate src/external/reference_drag_builtin_data.c. Before that,
+# the placeholder file compiles but the tests fail with the intended
+# INCONSISTENT_CONFIGURATION signal.
+add_executable(
+    bbtc_test_eb_reference_drag_builtin
+    test_eb_reference_drag_builtin.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_reference_drag_builtin
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_reference_drag_builtin
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_reference_drag_builtin
+    COMMAND bbtc_test_eb_reference_drag_builtin
+)
+
+# Drag-1b4: reference-drag aerodynamic coefficient provider.
+add_executable(
+    bbtc_test_eb_reference_drag_provider
+    test_eb_reference_drag_provider.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_reference_drag_provider
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_reference_drag_provider
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_reference_drag_provider
+    COMMAND bbtc_test_eb_reference_drag_provider
+)
+
+# Drag-1b4 full EB3.5 integration: reference-drag provider plugged into
+# the complete inertial aerodynamic derivative pipeline.
+add_executable(
+    bbtc_test_eb_reference_drag_provider_integration
+    test_eb_reference_drag_provider_integration.c
+)
+
+target_link_libraries(
+    bbtc_test_eb_reference_drag_provider_integration
+    PRIVATE
+        bbtc::bbtc
+)
+
+set_target_properties(
+    bbtc_test_eb_reference_drag_provider_integration
+    PROPERTIES
+        C_EXTENSIONS OFF
+        C_STANDARD 23
+        C_STANDARD_REQUIRED ON
+)
+
+add_test(
+    NAME bbtc.eb_reference_drag_provider_integration
+    COMMAND bbtc_test_eb_reference_drag_provider_integration
+)
+
 # Drag-1b1: unit-agnostic, checked native-scalar interpolation. This is
 # numerical infrastructure only and must not qualify a drag model implicitly.
 add_executable(
@@ -1523,6 +1603,35 @@ if(CMAKE_CXX_COMPILER_LOADED)
         NAME bbtc.cpp_header
         COMMAND bbtc_test_cpp_header
     )
+
+        add_executable(
+        bbtc_test_eb_reference_drag_provider_cpp
+        test_eb_reference_drag_provider_cpp.cpp
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_reference_drag_provider_cpp
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    target_compile_features(
+        bbtc_test_eb_reference_drag_provider_cpp
+        PRIVATE
+            cxx_std_11
+    )
+
+    set_target_properties(
+        bbtc_test_eb_reference_drag_provider_cpp
+        PROPERTIES
+            CXX_EXTENSIONS OFF
+    )
+
+    add_test(
+        NAME bbtc.eb_reference_drag_provider_cpp
+        COMMAND bbtc_test_eb_reference_drag_provider_cpp
+    )
+
     # Drag-1b1 independent C++11 link and type-signature consumer.
     add_executable(
         bbtc_test_numeric_linear_table_cpp
@@ -1579,6 +1688,34 @@ if(CMAKE_CXX_COMPILER_LOADED)
     add_test(
         NAME bbtc.eb_environment_composition_cpp
         COMMAND bbtc_test_eb_environment_composition_cpp
+    )
+
+        add_executable(
+        bbtc_test_eb_reference_drag_builtin_cpp
+        test_eb_reference_drag_builtin_cpp.cpp
+    )
+
+    target_link_libraries(
+        bbtc_test_eb_reference_drag_builtin_cpp
+        PRIVATE
+            bbtc::bbtc
+    )
+
+    target_compile_features(
+        bbtc_test_eb_reference_drag_builtin_cpp
+        PRIVATE
+            cxx_std_11
+    )
+
+    set_target_properties(
+        bbtc_test_eb_reference_drag_builtin_cpp
+        PROPERTIES
+            CXX_EXTENSIONS OFF
+    )
+
+    add_test(
+        NAME bbtc.eb_reference_drag_builtin_cpp
+        COMMAND bbtc_test_eb_reference_drag_builtin_cpp
     )
 endif()
 

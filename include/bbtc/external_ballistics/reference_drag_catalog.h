@@ -6,9 +6,11 @@
  * or adapt to EB3.5 force/moment providers. Recognizing a historical name is
  * not proof that source data are physically normalized, licensed, or usable.
  *
- * In this checkpoint, all ten built-in identities are recognized, but no
- * built-in reference table is available or scientifically qualified. A later
- * explicitly reviewed milestone may add qualified immutable datasets.
+ * After Drag-1b3c, all ten identities are recognized and the nine
+ * Cd/Mach models (G1, G2, G5, G6, G7, G8, GI, GS, RA4) ship as
+ * immutable, attributed, qualified built-in datasets through
+ * reference_drag_builtin.h. GL remains unavailable and UNQUALIFIED: it
+ * is a historical velocity-indexed G-function, not a Cd(Mach) curve.
  */
 #ifndef BBTC_EXTERNAL_BALLISTICS_REFERENCE_DRAG_CATALOG_H
 #define BBTC_EXTERNAL_BALLISTICS_REFERENCE_DRAG_CATALOG_H 1
@@ -91,9 +93,11 @@ bbtc_eb_reference_drag_qualification_e;
  * numerical agreement. Legacy bounds/count are descriptive audit findings,
  * not runtime interpolation boundaries and not accuracy guarantees.
  *
- * `built_in_available` is separate from `qualification`; BOTH must be checked
- * before a future production evaluator can use a built-in table. This v1
- * catalog intentionally reports false and UNQUALIFIED for every identity.
+ * `built_in_available` is separate from `qualification`; BOTH must be
+ * checked before a production evaluator can use a built-in table. As of
+ * Drag-1b3c, the nine Cd/Mach models report built_in_available = true
+ * and qualification = QUALIFIED. GL reports false / UNQUALIFIED. See
+ * reference_drag_builtin.h for the exact meaning of "qualified".
  */
 typedef struct bbtc_eb_reference_drag_catalog_entry_t
 {

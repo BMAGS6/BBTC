@@ -115,19 +115,32 @@ test_catalog(void)
 
         REQUIRE(entry.legacy_mach_max > entry.legacy_mach_min);
 
-        REQUIRE(entry.qualification == BBTC_EB_REFERENCE_DRAG_UNQUALIFIED);
-
-        REQUIRE(!entry.built_in_available);
-
         if (i == BBTC_EB_REFERENCE_DRAG_GL)
         {
+            /*
+             * GL remains excluded: it is a historical velocity-indexed
+             * G-function, not a Cd(Mach) curve, and Drag-1b3c did not
+             * qualify or make it available.
+             */
             REQUIRE(entry.quantity == BBTC_EB_REFERENCE_DRAG_QUANTITY_HISTORICAL_G);
+            REQUIRE(entry.qualification == BBTC_EB_REFERENCE_DRAG_UNQUALIFIED);
+            REQUIRE(!entry.built_in_available);
             REQUIRE(entry.legacy_mach_min == 0.355452);
             REQUIRE(entry.legacy_mach_max == 3.199067);
         }
 
         else
+        {
+            /*
+             * Drag-1b3c: the nine Cd/Mach models ship as immutable,
+             * attributed, qualified built-in datasets. See
+             * reference_drag_builtin.h for the precise meaning of
+             * QUALIFIED.
+             */
             REQUIRE(entry.quantity == BBTC_EB_REFERENCE_DRAG_QUANTITY_CD);
+            REQUIRE(entry.qualification == BBTC_EB_REFERENCE_DRAG_QUALIFIED);
+            REQUIRE(entry.built_in_available);
+        }
     }
 
     REQUIRE(bbtc_eb_reference_drag_catalog_get(BBTC_EB_REFERENCE_DRAG_G1, NULL)

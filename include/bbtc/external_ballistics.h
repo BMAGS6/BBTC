@@ -18,6 +18,9 @@
  * EB4.4 ordered rate-aware coefficient composition, and the EB4.5 complete
  * rate-aware inertial aerodynamic derivative composition. Non-inertial
  * reference-frame acceleration remains a later checkpoint.
+ * Drag-1b3c adds the immutable attributed built-in reference Cd(Mach)
+ * datasets (reference_drag_builtin.h) for the nine historical Cd/Mach
+ * models; GL remains unavailable and is not a Cd(Mach) curve.
  */
 
 #ifndef BBTC_EXTERNAL_BALLISTICS_H
@@ -54,6 +57,8 @@
 #include <bbtc/external_ballistics/reference_frame_provider.h>
 #include <bbtc/external_ballistics/reference_drag_catalog.h>
 #include <bbtc/external_ballistics/reference_drag_cd_table.h>
+#include <bbtc/external_ballistics/reference_drag_builtin.h>
+#include <bbtc/external_ballistics/reference_drag_provider.h>
 #include <bbtc/external_ballistics/relative_air.h>
 #include <bbtc/external_ballistics/state.h>
 #include <bbtc/external_ballistics/state_derivative.h>

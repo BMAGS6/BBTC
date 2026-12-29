@@ -1,16 +1,28 @@
 /**
- * @file
+ * @file reference_drag_catalog.c
  * @brief Drag-1a immutable historical-model registry and structural checks.
  *
- * Catalog rows are intentionally candidates, not compiled-in coefficient
- * arrays. The upstream links originate from JBM Ballistics' download archive;
- * the old BBTC `main` files were individually scanned during the Drag-1a
- * audit. GL comes from a historical velocity-indexed G-function rather than
- * the same dimensionless Cd/Mach representation as the other nine models.
+ * Catalog rows record provenance, audit findings, and the availability /
+ * qualification state of each historical reference identity.
  *
- * In particular, the historic GL.csv contains an inconsistent duplicate Mach
- * 1.155219 (ordinates 0.1663 and 0.2033), and two order inversions. Never
- * treat it as a valid table or coerce it into the Cd group.
+ * After Drag-1b3c, the nine Cd/Mach models (G1, G2, G5, G6, G7, G8, GI,
+ * GS, RA4) report `built_in_available = true` and `qualification =
+ * QUALIFIED`. Their immutable coefficient arrays are exposed through
+ * reference_drag_builtin.h, and the runtime evaluation is delegated to
+ * the checked Drag-1b3b adapter. See that module and
+ * DRAG_1B3C_BUILTIN_REFERENCE_DATA.md for the exact meaning of
+ * "qualified".
+ *
+ * GL remains unavailable and UNQUALIFIED. GL comes from a historical
+ * velocity-indexed G-function rather than a dimensionless Cd/Mach
+ * representation. The historic GL.csv contains an inconsistent duplicate
+ * Mach 1.155219 (ordinates 0.1663 and 0.2033) and two order inversions.
+ * Never treat it as a valid Cd/Mach table or coerce it into the Cd group.
+ *
+ * The upstream links originate from JBM Ballistics' download archive;
+ * the old BBTC `main` files were individually scanned during the Drag-1a
+ * audit. Licensing is by project decision, not legal determination; see
+ * the design doc.
  */
 
 #include <bbtc/external_ballistics/reference_drag_catalog.h>
@@ -32,7 +44,7 @@
  * This keeps the legacy file name tied to the public identity by construction;
  * the upstream source and audit bounds are explicit at each call site.
  */
-#define BBTC_REFERENCE_DRAG_CANDIDATE(NAME, ROWS, MIN, MAX, KIND, URL)         \
+#define BBTC_REFERENCE_DRAG_CANDIDATE(NAME, ROWS, MIN, MAX, KIND, QUAL, AVAIL, URL) \
     {                                                                          \
         .candidate_source_url = URL,                                           \
         .legacy_csv_path      = "CSV_Files/" #NAME ".csv",                     \
@@ -42,33 +54,56 @@
         .legacy_mach_max      = MAX,                                           \
         .model                = BBTC_EB_REFERENCE_DRAG_##NAME,                 \
         .quantity             = KIND,                                          \
-        .qualification        = BBTC_EB_REFERENCE_DRAG_UNQUALIFIED,            \
-        .built_in_available   = false                                          \
+        .qualification        = QUAL,                                          \
+        .built_in_available   = AVAIL                                          \
     }
 
 static const bbtc_eb_reference_drag_catalog_entry_t bbtc_reference_drag_candidates[] =
 {
+    /* Drag-1b3c: nine Cd/Mach models now ship as qualified immutable
+     * built-in datasets via reference_drag_builtin.h. GL below remains
+     * unavailable and unqualified: it is a velocity-indexed G-function,
+     * not a Cd(Mach) table. */
     BBTC_REFERENCE_DRAG_CANDIDATE(G1, 79, 0.0, 5.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcg1.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcg1.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(G2, 85, 0.0, 5.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcg2.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcg2.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(G5, 76, 0.0, 5.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcg5.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcg5.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(G6, 79, 0.0, 5.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcg6.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcg6.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(G7, 84, 0.0, 5.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcg7.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcg7.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(G8, 78, 0.0, 5.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcg8.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcg8.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(GI, 81, 0.0, 5.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcgi.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcgi.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(GL, 33, 0.355452, 3.199067,
         BBTC_EB_REFERENCE_DRAG_QUANTITY_HISTORICAL_G,
+        BBTC_EB_REFERENCE_DRAG_UNQUALIFIED, false,
         "https://jbmballistics.com/downloads/olin.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(GS, 81, 0.0, 4.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/mcgs.txt"),
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/mcgs.txt"),
     BBTC_REFERENCE_DRAG_CANDIDATE(RA4, 87, 0.0, 4.0,
-        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD, "https://jbmballistics.com/downloads/ra4.txt")
+        BBTC_EB_REFERENCE_DRAG_QUANTITY_CD,
+        BBTC_EB_REFERENCE_DRAG_QUALIFIED, true,
+        "https://jbmballistics.com/downloads/ra4.txt")
 };
 
 #undef BBTC_REFERENCE_DRAG_CANDIDATE
