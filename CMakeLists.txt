@@ -411,6 +411,26 @@ if(BBTC_ENABLE_USSA76_A2_TEMPERATURE)
     unset(BBTC_A2_FP_FLAGS)
 endif()
 
+# Trajectory-2: bbtc command-line program. Enabled by default when
+# building as the top-level project; disabled when consumed as a
+# subproject.
+set(BBTC_BUILD_CLI_DEFAULT OFF)
+if(PROJECT_IS_TOP_LEVEL)
+    set(BBTC_BUILD_CLI_DEFAULT ON)
+endif()
+
+option(
+    BBTC_BUILD_CLI
+    "Build the bbtc command-line program"
+    "${BBTC_BUILD_CLI_DEFAULT}"
+)
+
+unset(BBTC_BUILD_CLI_DEFAULT)
+
+if(BBTC_BUILD_CLI)
+    add_subdirectory(apps/bbtc)
+endif()
+
 if(BBTC_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

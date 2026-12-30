@@ -2054,3 +2054,72 @@ if(BBTC_ENABLE_USSA76_A2_WORLD)
         )
     endif()
 endif()
+
+# Trajectory-2: CLI smoke tests. These run the bbtc executable and check
+# exit codes. Content-level verification of output is deferred to a future
+# milestone; these tests catch regressions in dispatch, argument parsing,
+# and library wiring at a coarse level.
+#
+# Note: the target name is `bbtc_cli` (OUTPUT_NAME is `bbtc`, so the
+# binary is called `bbtc` at runtime). add_test's COMMAND resolves a
+# CMake target name, so we must use the target name here.
+if(BBTC_BUILD_CLI)
+    add_test(
+        NAME bbtc.cli.help
+        COMMAND bbtc_cli --help
+    )
+    add_test(
+        NAME bbtc.cli.version
+        COMMAND bbtc_cli --version
+    )
+    add_test(
+        NAME bbtc.cli.drag_help
+        COMMAND bbtc_cli drag --help
+    )
+    add_test(
+        NAME bbtc.cli.drag_list
+        COMMAND bbtc_cli drag list
+    )
+    add_test(
+        NAME bbtc.cli.drag_eval_g7
+        COMMAND bbtc_cli drag eval --model G7 --mach 2.5
+    )
+    add_test(
+        NAME bbtc.cli.drag_eval_gl_rejected
+        COMMAND bbtc_cli drag eval --model GL --mach 2.5
+    )
+    set_tests_properties(bbtc.cli.drag_eval_gl_rejected PROPERTIES WILL_FAIL TRUE)
+
+    add_test(
+        NAME bbtc.cli.drag_view_g7
+        COMMAND bbtc_cli drag view --model G7 --format csv
+    )
+
+    add_test(
+        NAME bbtc.cli.trajectory_smoke
+        COMMAND bbtc_cli trajectory
+            --model G7 --bc 0.315
+            --mass 0.01089 --diameter 0.00782
+            --mv 823 --elevation-deg 5
+            --max-time 5 --sample-interval 0.5
+            --format csv --quiet
+    )
+
+    add_test(
+        NAME bbtc.cli.trajectory_bad_model
+        COMMAND bbtc_cli trajectory
+            --model INVALID
+            --bc 0.315
+            --mass 0.01089 --diameter 0.00782
+            --mv 823 --elevation-deg 5
+    )
+    set_tests_properties(bbtc.cli.trajectory_bad_model PROPERTIES WILL_FAIL TRUE)
+
+    add_test(
+        NAME bbtc.cli.trajectory_missing_mv
+        COMMAND bbtc_cli trajectory
+            --model G7 --bc 0.315
+            --mass 0.01089 --diameter 0.00782
+    )
+    set_tests_properties(bbtc.cli.trajectory_missing_mv PROPERTIES WILL_FAIL TRUE)
+endif()
