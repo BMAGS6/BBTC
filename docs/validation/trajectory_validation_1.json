@@ -1,0 +1,114 @@
+{
+  "case": {
+    "model": "G7",
+    "bc_lb_in2": 0.263,
+    "mass_gr": 168.0,
+    "diameter_in": 0.308,
+    "mv_fps": 2700.0,
+    "sight_height_in": 1.5,
+    "zero_range_yd": 100.0,
+    "form_factor": 0.9619534581267046,
+    "elevation_deg": 0.06440226913935597
+  },
+  "engine_vs_reference": {
+    "samples_reference": 1002,
+    "samples_engine": 1002,
+    "compared_samples": 1002,
+    "max_relative_error": {
+      "x": 2.693957002154419e-16,
+      "y": 0.0,
+      "z": 1.7212809445439277e-14,
+      "vx": 2.33680414209485e-16,
+      "vy": 0.0,
+      "vz": 1.536909912804242e-15,
+      "mach": 5.752877622001704e-16,
+      "cd": 1.6334960880750117e-15,
+      "q": 9.117970688544025e-16
+    }
+  },
+  "tolerance": 1e-08,
+  "within_tolerance": true,
+  "external_comparison": [
+    {
+      "range_yd": 100,
+      "published_drop_in": 0.0,
+      "reference_drop_in": -0.0001206883525196124,
+      "drop_difference_in": -0.0001206883525196124,
+      "published_fps": 2527,
+      "reference_fps": 2527.001643813752,
+      "fps_difference": 0.0016438137517980067
+    },
+    {
+      "range_yd": 150,
+      "published_drop_in": -1.2,
+      "reference_drop_in": -1.3577305276816758,
+      "drop_difference_in": -0.15773052768167584,
+      "published_fps": 2443,
+      "reference_fps": 2442.8317557582677,
+      "fps_difference": -0.1682442417322818
+    },
+    {
+      "range_yd": 200,
+      "published_drop_in": -4.0,
+      "reference_drop_in": -4.315173110026185,
+      "drop_difference_in": -0.3151731100261852,
+      "published_fps": 2360,
+      "reference_fps": 2360.2690990266706,
+      "fps_difference": 0.26909902667057395
+    },
+    {
+      "range_yd": 250,
+      "published_drop_in": -8.2,
+      "reference_drop_in": -9.034346111541032,
+      "drop_difference_in": -0.8343461115410324,
+      "published_fps": 2278,
+      "reference_fps": 2279.329402515087,
+      "fps_difference": 1.3294025150871676
+    },
+    {
+      "range_yd": 300,
+      "published_drop_in": -14.2,
+      "reference_drop_in": -15.696377198210815,
+      "drop_difference_in": -1.4963771982108156,
+      "published_fps": 2197,
+      "reference_fps": 2200.073501205135,
+      "fps_difference": 3.073501205135017
+    },
+    {
+      "range_yd": 350,
+      "published_drop_in": -21.9,
+      "reference_drop_in": -24.502635559358787,
+      "drop_difference_in": -2.602635559358788,
+      "published_fps": 2118,
+      "reference_fps": 2122.5029382618413,
+      "fps_difference": 4.5029382618413365
+    },
+    {
+      "range_yd": 400,
+      "published_drop_in": -31.6,
+      "reference_drop_in": -35.671461515034466,
+      "drop_difference_in": -4.071461515034464,
+      "published_fps": 2040,
+      "reference_fps": 2046.5379687055395,
+      "fps_difference": 6.53796870553947
+    },
+    {
+      "range_yd": 450,
+      "published_drop_in": -43.3,
+      "reference_drop_in": -49.44802351114662,
+      "drop_difference_in": -6.148023511146626,
+      "published_fps": 1962,
+      "reference_fps": 1972.0767426842717,
+      "fps_difference": 10.076742684271721
+    },
+    {
+      "range_yd": 500,
+      "published_drop_in": -57.4,
+      "reference_drop_in": -66.1055367278104,
+      "drop_difference_in": -8.705536727810404,
+      "published_fps": 1886,
+      "reference_fps": 1899.0150376486313,
+      "fps_difference": 13.015037648631278
+    }
+  ]
+}

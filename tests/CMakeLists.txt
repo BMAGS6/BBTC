@@ -2123,3 +2123,15 @@ if(BBTC_BUILD_CLI)
     )
     set_tests_properties(bbtc.cli.trajectory_missing_mv PROPERTIES WILL_FAIL TRUE)
 endif()
+
+# Validation-1: optional Python self-test for the independent trajectory
+# reference solver. It does not require the CLI or a drag table.
+if(Python3_Interpreter_FOUND)
+    add_test(
+        NAME bbtc.trajectory_validation_selftest
+        COMMAND
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../tools/validation/validate_trajectory.py"
+            --self-test
+    )
+endif()
